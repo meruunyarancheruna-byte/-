@@ -255,6 +255,22 @@ const PRESETS = {
     return { W: 500, opp: { h: 270, zones: band(z => z.side === 1, 0) },
       mid: { h: 100, zones: band(z => z.side === BOTH, 270) }, mine: { h: 280, zones: band(z => z.side === 0, 370) } };
   } },
+  ygodm: { name: '遊戯王＋シールド・マナ', build() {
+    // This side's half (500 x 425): the 遊戯王 field, then shields, mana and the hand.
+    const z = (p) => makeZone(Object.assign({ w: 60, h: 100, side: 0 }, p));
+    const hand = z({ type: 'spread', name: '手札', x: 10, y: 320, w: 480, color: '#4a3b6b' });
+    const mine = [hand];
+    for (let i = 0; i < 5; i++) mine.push(z({ type: 'slot', name: '場' + (i + 1), x: 80 + i * 70, y: 5 }));
+    mine.push(
+      z({ type: 'pile', name: '墓地', face: 'up', x: 430, y: 5, color: '#5a3a2f' }),
+      z({ type: 'spread', name: 'シールド', role: 'shield', face: 'down', secret: false, x: 10, y: 110, w: 410, color: '#3b4a6b' }),
+      z({ type: 'pile', name: '山札', face: 'down', x: 430, y: 110, color: '#2f5a4a', drawTo: hand.id }),
+      z({ type: 'spread', name: 'マナ', role: 'mana', face: 'up', secret: false, x: 10, y: 215, w: 410, color: '#3a5a3a' }),
+      z({ type: 'pile', name: 'EXデッキ', face: 'down', x: 430, y: 215, color: '#3a4f5a' }),
+    );
+    const shared = [150, 290].map(x => z({ type: 'slot', name: 'EXゾーン', x, y: 0, side: BOTH }));
+    return { W: 500, opp: { h: 425, zones: oppositeHalf(mine, 500, 425) }, mid: { h: 100, zones: shared }, mine: { h: 425, zones: mine } };
+  } },
   dm: { name: 'デュエマ', build() {
     const mine = dmHalf();
     return { W: 500, opp: { h: 430, zones: oppositeHalf(mine, 500, 430) }, mid: { h: 20, zones: [] }, mine: { h: 430, zones: mine } };
@@ -536,6 +552,8 @@ function render() {
     const l = div('zlabel');
     l.textContent = zn(z) + (n && (z.type !== 'slot' || n > 1) ? ` ${n}` : '');
     place(l, fx(z.x, z.w) + 2, fy(z.y, z.h) + 2);
+    l.style.maxWidth = Math.max(20, z.w - 4) + 'px';   // a long name is cut off instead of covering the next zone
+    l.title = l.textContent;
     board.append(l);
   }
   const dur = replay ? Math.min(450, STEP_MS * 0.6 / speed) : 220;
