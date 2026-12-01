@@ -605,3 +605,19 @@ button:disabled:hover { border-color: var(--line); }
 /* ↑ 盤面 / ↓ 設定・カード情報: only where the panel is below the board */
 #side { scroll-margin-top: 64px; }
 @media (min-width: 801px) { .toolbar .jump { display: none; } }
+
+/* a hand card shown to the opponent */
+.revealed {
+  position: absolute;
+  right: -6px;
+  bottom: -6px;
+  padding: 0 4px;
+  height: 16px;
+  line-height: 16px;
+  border-radius: 8px;
+  background: #e5534b;
+  color: #fff;
+  font-size: 10px;
+  font-weight: bold;
+  pointer-events: none;
+}

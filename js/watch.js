@@ -62,8 +62,8 @@ const Watch = (() => {
       for (const id of out.piles[z.id] || []) {
         const c = out.cards[id];
         if (!c) continue;
-        const secretHere = side != null && z.side !== side && isSecret(z);
-        visible[id] = spectator ? c.faceUp && !secretHere : z.side === side || (c.faceUp && !isSecret(z));
+        const secretHere = side != null && z.side !== side && isSecret(z) && !c.revealed;
+        visible[id] = spectator ? c.faceUp && !secretHere : z.side === side || (c.faceUp && (!isSecret(z) || !!c.revealed));
         if (!visible[id]) { delete c.name; delete c.memo; }
       }
     }

@@ -57,10 +57,11 @@ function viewSide() {
 }
 
 // Drawn face down on this screen: face-down cards, and the other player's secret zones.
+// A card in a secret zone can be shown to the other player (公開): c.revealed.
 function hiddenHere(c, z) {
   if (!c.faceUp) return true;
   const side = viewSide();
-  return side != null && z.side !== side && isSecret(z);
+  return side != null && z.side !== side && isSecret(z) && !c.revealed;
 }
 
 // May this screen look at the card's face (large preview, pile view)?
@@ -349,6 +350,7 @@ function moveCard(cid, toZid, index) {
   if (z.face === 'up') c.faceUp = true;
   else if (z.face === 'down') c.faceUp = false;
   if (z.type !== 'slot') c.rot = false;
+  delete c.revealed;   // shown to the opponent only while it stays where it was shown
 }
 
 function shuffle(zid) {
@@ -532,6 +534,7 @@ function cardEl(c, x, y, z, n) {
   if (c.hl) el.classList.add('hl');
   if (c.neg) el.append(div('neg'));
   if (c.target) el.append(div('target'));
+  if (c.revealed && !hidden) { const r = div('revealed'); r.textContent = '公開'; el.append(r); }
   if (c.counter) {
     const b = div('counter');
     b.textContent = c.counter;
@@ -920,6 +923,10 @@ function cardMenu(cid, x, y) {
   if (mana && z.role !== 'mana') items.push({ label: 'マナチャージ', fn: () => act(`マナチャージ: ${nm}`, () => moveCard(cid, mana.id)) });
   const hand = handOf(sideOf(z));
   if (z.role === 'shield' && hand) items.push({ label: 'ブレイク（手札へ）', fn: () => act(`ブレイク: ${zn(z)}`, () => moveCard(cid, hand.id)) });
+  if (isSecret(z) && seen && mayReveal(z)) {
+    items.push({ label: c.revealed ? '公開をやめる' : '相手に公開する', fn: () => upd(c.revealed ? '公開をやめる' : '公開', o => { if (o.revealed) delete o.revealed; else o.revealed = true; }) });
+  }
+  if (isSecret(z) && mayReveal(z) && pileOf(z.id).length > 1) items.push(...revealItems(z));
   if (pileOf(z.id).some(id => S.cards[id].rot)) {
     items.push({ label: `「${zn(z)}」をすべてアンタップ`, fn: () => act('アンタップ', () => pileOf(z.id).forEach(id => { S.cards[id].rot = false; })) });
   }
@@ -944,6 +951,22 @@ function untapSide(side) {
   const ids = S.zones.filter(o => o.side === side).flatMap(o => pileOf(o.id)).filter(id => S.cards[id].rot);
   if (!ids.length) return toast('タップしているカードはありません');
   act(`全アンタップ: ${sideName(side)}`, () => ids.forEach(id => { S.cards[id].rot = false; }));
+}
+
+// Only the owner shows their hand (anyone may when one person plays both sides).
+const mayReveal = z => viewSide() == null || z.side === viewSide();
+
+// Show or stop showing every card of a secret zone (a hand) to the other player.
+function revealItems(z) {
+  const ids = pileOf(z.id);
+  const items = [];
+  if (ids.some(id => !S.cards[id].revealed)) {
+    items.push({ label: `「${zn(z)}」をすべて公開`, fn: () => act(`すべて公開: ${z.name}`, () => ids.forEach(id => { S.cards[id].revealed = true; })) });
+  }
+  if (ids.some(id => S.cards[id].revealed)) {
+    items.push({ label: `「${zn(z)}」の公開をすべてやめる`, fn: () => act(`公開をやめる: ${z.name}`, () => ids.forEach(id => { delete S.cards[id].revealed; })) });
+  }
+  return items;
 }
 
 // Duel Masters game start: shuffle, 5 shields, draw 5.
@@ -1002,6 +1025,7 @@ function openContext(cid, zid, x, y) {
   const z = zid && zoneById(zid);
   const items = z && z.type === 'pile' ? pileItems(z) : [];
   if (z) items.push({ sep: true }, { label: `トークンを置く（${zn(z)}）`, fn: () => addToken(z.id) });
+  if (z && isSecret(z) && mayReveal(z) && pileOf(z.id).length) items.push(...revealItems(z));
   if (z && z.type !== 'pile' && pileOf(z.id).length) items.push({ label: `「${zn(z)}」のカードをすべて削除`, danger: true, fn: () => clearZone(z) });
   if (hasMarks()) items.push({ sep: true }, { label: 'すべてのマークを外す', fn: clearMarks });
   if (S.zones.some(o => o.role)) {
@@ -1409,6 +1433,7 @@ $('#btnReset').onclick = () => {
       c.counter = 0;
       c.faceUp = true;
       c.chain = 0; c.target = false; c.hl = false; c.neg = false;
+      delete c.revealed;
       moveCard(cid, target[cid]);
     }
     S.zones.filter(z => z.type === 'pile' && z.face === 'down').forEach(z => shuffle(z.id));
