@@ -68,17 +68,29 @@ const DetectCards = (() => {
     for (let x = 0; x < W; x++) g[x] /= rows.length;
     // Clear gaps: narrow stretches of columns that are much more background than the rest.
     const thr = Math.max(0.3, (median(Array.from(g)) + Math.max(...g)) / 2);
-    const wide = [];
+    const runs = [];
     let start = -1;
     for (let x = 0; x <= W; x++) {
       const on = x < W && g[x] >= thr;
       if (on && start < 0) start = x;
       if (!on && start >= 0) {
-        if (start > 0 && x < W && x - start <= W * 0.04) wide.push((start + x - 1) / 2);
+        if (start > 0 && x < W && x - start <= W * 0.04) {
+          let top = 0;
+          for (let k = start; k < x; k++) top = Math.max(top, g[k]);
+          runs.push({ x: (start + x - 1) / 2, top });
+        }
         start = -1;
       }
     }
-    if (wide.length >= 3) return wide;
+    // A card's own border lines can look like extra gaps right beside the real one:
+    // of candidates close together, keep the one that is most background.
+    const wide = [];
+    for (const r of runs) {
+      const last = wide[wide.length - 1];
+      if (last && r.x - last.x < W * 0.03) { if (r.top > last.top) wide[wide.length - 1] = r; }
+      else wide.push(r);
+    }
+    if (wide.length >= 3) return wide.map(r => r.x);
     // Otherwise faint gaps: narrow peaks that stand out from the columns around them.
     const win = Math.max(8, Math.round(W * 0.02));
     const cand = [];

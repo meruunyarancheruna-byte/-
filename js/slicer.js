@@ -14,10 +14,13 @@ const Slicer = (() => {
   const info = $('#slInfo');
   const GROUP_COLORS = ['#ffd84f', '#4fd1ff', '#ff6bd6', '#7dff6b', '#ffa04f'];
   const SKIP = 'skip';                               // a group's destination: do not import it
-  const MEMORY_KEY = 'cardtable-import-targets';     // last destination of each group, by zone name
+  // Last destination of each group, by zone name. Kept separately for each number of groups,
+  // so a choice made for main / extra / side does not apply to an image split differently.
+  const MEMORY_KEY = 'cardtable-import-targets';
+  const memoryKey = () => `${MEMORY_KEY}:${groups.length}`;
 
   function remembered() {
-    try { return JSON.parse(localStorage.getItem(MEMORY_KEY)) || []; } catch (e) { return []; }
+    try { return JSON.parse(localStorage.getItem(memoryKey())) || []; } catch (e) { return []; }
   }
   function remember() {
     const names = groups.map(g => {
@@ -25,7 +28,7 @@ const Slicer = (() => {
       const z = App.zones().find(o => o.id === g.target);
       return z ? z.name : null;
     });
-    try { localStorage.setItem(MEMORY_KEY, JSON.stringify(names)); } catch (e) { /* not saved: fine */ }
+    try { localStorage.setItem(memoryKey(), JSON.stringify(names)); } catch (e) { /* not saved: fine */ }
   }
 
   // Where a group goes when nothing has been chosen yet: what was chosen last time, else the
