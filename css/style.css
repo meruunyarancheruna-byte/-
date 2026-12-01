@@ -523,3 +523,23 @@ body.guest #watchBar { background: #2c2a4a; border-top-color: #8a7bff; }
 }
 .pvcard.back.down::after { content: none; }
 body.guest #modePlay { border-radius: 6px; }
+
+/* card import */
+#slGroups { display: flex; flex-direction: column; gap: 6px; margin: 6px 0; }
+.slgroup { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.slgsw { width: 14px; height: 14px; border-radius: 3px; flex-shrink: 0; }
+.slgcount { min-width: 40px; color: var(--muted); }
+.slrow .chk { display: flex; align-items: center; gap: 6px; }
+#slInfo { margin-right: auto; color: var(--muted); }
+#slFile { max-width: 100%; min-width: 0; }
+/* keep the import buttons in reach below a tall image */
+#slicer .btnrow.end {
+  position: sticky;
+  bottom: -24px;
+  margin: 12px -16px -16px;
+  padding: 10px 16px calc(34px + env(safe-area-inset-bottom));
+  background: var(--panel);
+  border-top: 1px solid var(--line);
+  border-radius: 0 0 10px 10px;
+}
+@media (max-width: 800px) { #slicer .btnrow.end { bottom: -24px; margin: 12px -12px -12px; padding-left: 12px; padding-right: 12px; } }

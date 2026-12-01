@@ -1318,6 +1318,10 @@ function toast(msg) {
 const App = {
   zones: () => S.zones,
   mySide: () => viewSide() || 0,
+  shuffleZone(zid) {
+    const z = zoneById(zid);
+    if (z && z.type === 'pile' && pileOf(zid).length > 1) act(`シャッフル: ${z.name}`, () => shuffle(zid));
+  },
   toast,
   // items: [{ url, copies }]; returns the number of cards added
   async addCards(zid, items) {

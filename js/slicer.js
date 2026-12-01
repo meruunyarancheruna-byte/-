@@ -1,5 +1,6 @@
 'use strict';
-// Cuts a grid of cards out of an image the user supplies.
+// Cuts cards out of an image the user supplies: found automatically (js/detect.js),
+// or from a grid the user sets up by hand.
 const Slicer = (() => {
   const ov = $('#slicer');
   const cv = $('#slCanvas');
@@ -11,12 +12,15 @@ const Slicer = (() => {
   const skip = $('#slSkip');
   const target = $('#slTarget');
   const info = $('#slInfo');
+  const GROUP_COLORS = ['#ffd84f', '#4fd1ff', '#ff6bd6', '#7dff6b', '#ffa04f'];
 
   let img = null;
   let ds = 1;                 // display scale (canvas px per image px)
-  const manual = new Map();   // "r,c" -> true (include) / false (exclude)
-  const copies = new Map();   // "r,c" -> number of copies (default 1)
-  let blank = new Set();
+  let mode = 'auto';          // 'auto' (found cards) or 'manual' (grid)
+  let groups = [];            // auto: [{ cells: [{x,y,w,h}], target }]
+  const manual = new Map();   // cell key -> true (include) / false (exclude)
+  const copies = new Map();   // cell key -> number of copies (default 1)
+  let blank = new Set();      // manual cells that look empty
   let drag = null;
 
   function vals() {
@@ -34,37 +38,49 @@ const Slicer = (() => {
     return { x: v.x + c * (cw + v.gx) + i, y: v.y + r * (ch + v.gy) + i, w: cw - 2 * i, h: ch - 2 * i };
   }
 
-  const key = (r, c) => r + ',' + c;
+  // Every cell on screen: { key, rect, group }.
+  function cells() {
+    if (mode === 'auto') {
+      return groups.flatMap((g, gi) => g.cells.map((rect, i) => ({ key: `a${gi},${i}`, rect, group: gi })));
+    }
+    const v = vals();
+    const out = [];
+    for (let r = 0; r < v.rows; r++) {
+      for (let c = 0; c < v.cols; c++) out.push({ key: `m${r},${c}`, rect: cellRect(v, r, c), group: -1 });
+    }
+    return out;
+  }
+
   const excluded = k => (manual.has(k) ? !manual.get(k) : blank.has(k));
 
   function detectBlank() {
     blank = new Set();
-    if (!img || !skip.checked) return;
-    const v = vals();
+    if (!img || !skip.checked || mode !== 'manual') return;
     const oc = document.createElement('canvas');
     oc.width = oc.height = 16;
     const octx = oc.getContext('2d', { willReadFrequently: true });
-    for (let r = 0; r < v.rows; r++) {
-      for (let c = 0; c < v.cols; c++) {
-        const R = cellRect(v, r, c);
-        if (R.w < 2 || R.h < 2) continue;
-        octx.clearRect(0, 0, 16, 16);
-        octx.drawImage(img, R.x, R.y, R.w, R.h, 0, 0, 16, 16);
-        const d = octx.getImageData(0, 0, 16, 16).data;
-        let sum = 0, sum2 = 0;
-        const n = d.length / 4;
-        for (let i = 0; i < d.length; i += 4) {
-          const l = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
-          sum += l;
-          sum2 += l * l;
-        }
-        const sd = Math.sqrt(Math.max(0, sum2 / n - (sum / n) ** 2));
-        if (sd < 14) blank.add(key(r, c));
+    for (const { key, rect: R } of cells()) {
+      if (R.w < 2 || R.h < 2) continue;
+      octx.clearRect(0, 0, 16, 16);
+      octx.drawImage(img, R.x, R.y, R.w, R.h, 0, 0, 16, 16);
+      const d = octx.getImageData(0, 0, 16, 16).data;
+      let sum = 0, sum2 = 0;
+      const n = d.length / 4;
+      for (let i = 0; i < d.length; i += 4) {
+        const l = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
+        sum += l;
+        sum2 += l * l;
       }
+      const sd = Math.sqrt(Math.max(0, sum2 / n - (sum / n) ** 2));
+      if (sd < 14) blank.add(key);
     }
   }
 
   function draw() {
+    $('#slModeAuto').classList.toggle('on', mode === 'auto');
+    $('#slModeManual').classList.toggle('on', mode === 'manual');
+    $('#slAuto').hidden = mode !== 'auto';
+    $('#slManual').hidden = mode !== 'manual';
     if (!img) {
       cv.width = 10; cv.height = 10;
       info.textContent = '';
@@ -75,42 +91,45 @@ const Slicer = (() => {
     cv.width = Math.round(img.width * ds);
     cv.height = Math.round(img.height * ds);
     ctx.drawImage(img, 0, 0, cv.width, cv.height);
-    const v = vals();
+    const perGroup = groups.map(() => 0);
     let count = 0;
-    for (let r = 0; r < v.rows; r++) {
-      for (let c = 0; c < v.cols; c++) {
-        const R = cellRect(v, r, c);
-        const x = R.x * ds, y = R.y * ds, w = R.w * ds, h = R.h * ds;
-        if (excluded(key(r, c))) {
-          ctx.fillStyle = 'rgba(0,0,0,0.65)';
-          ctx.fillRect(x, y, w, h);
-          ctx.strokeStyle = '#ff6b6b';
-          ctx.beginPath();
-          ctx.moveTo(x, y); ctx.lineTo(x + w, y + h);
-          ctx.moveTo(x + w, y); ctx.lineTo(x, y + h);
-          ctx.stroke();
-        } else {
-          count++;
-          const n = copies.get(key(r, c)) || 1;
-          count += n - 1;
-          ctx.strokeStyle = '#4fd1ff';
-          ctx.lineWidth = 1;
-          ctx.strokeRect(x + 0.5, y + 0.5, w - 1, h - 1);
-          if (n > 1) {
-            const fs = Math.max(12, Math.min(28, w / 3));
-            ctx.font = `bold ${fs}px sans-serif`;
-            ctx.fillStyle = 'rgba(0,0,0,0.7)';
-            ctx.fillRect(x + 2, y + 2, fs * 1.9, fs * 1.3);
-            ctx.fillStyle = '#ffd84f';
-            ctx.textBaseline = 'top';
-            ctx.fillText('×' + n, x + 5, y + 4);
-          }
-        }
+    for (const { key, rect: R, group } of cells()) {
+      const x = R.x * ds, y = R.y * ds, w = R.w * ds, h = R.h * ds;
+      if (excluded(key)) {
+        ctx.fillStyle = 'rgba(0,0,0,0.65)';
+        ctx.fillRect(x, y, w, h);
+        ctx.strokeStyle = '#ff6b6b';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(x, y); ctx.lineTo(x + w, y + h);
+        ctx.moveTo(x + w, y); ctx.lineTo(x, y + h);
+        ctx.stroke();
+        continue;
+      }
+      const n = copies.get(key) || 1;
+      count += n;
+      if (group >= 0) perGroup[group] += n;
+      ctx.strokeStyle = group >= 0 ? GROUP_COLORS[group % GROUP_COLORS.length] : '#4fd1ff';
+      ctx.lineWidth = group >= 0 ? 2 : 1;
+      ctx.strokeRect(x + 1, y + 1, w - 2, h - 2);
+      if (n > 1) {
+        const fs = Math.max(12, Math.min(28, w / 3));
+        ctx.font = `bold ${fs}px sans-serif`;
+        ctx.fillStyle = 'rgba(0,0,0,0.7)';
+        ctx.fillRect(x + 2, y + 2, fs * 1.9, fs * 1.3);
+        ctx.fillStyle = '#ffd84f';
+        ctx.textBaseline = 'top';
+        ctx.fillText('×' + n, x + 5, y + 4);
       }
     }
-    ctx.strokeStyle = '#ffd84f';
-    ctx.lineWidth = 2;
-    ctx.strokeRect(v.x * ds, v.y * ds, v.w * ds, v.h * ds);
+    if (mode === 'manual') {
+      const v = vals();
+      ctx.strokeStyle = '#ffd84f';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(v.x * ds, v.y * ds, v.w * ds, v.h * ds);
+    } else {
+      document.querySelectorAll('#slGroups .slgcount').forEach((el, i) => { el.textContent = `${perGroup[i] || 0}枚`; });
+    }
     info.textContent = `${count}枚を切り出します`;
   }
 
@@ -121,20 +140,73 @@ const Slicer = (() => {
     draw();
   }
 
-  function fillTargets() {
-    const prev = target.value;
-    target.textContent = '';
+  function zoneOptions(sel, value) {
+    sel.textContent = '';
     for (const z of App.zones()) {
       const o = document.createElement('option');
       o.value = z.id;
-      o.textContent = z.name;
-      target.append(o);
+      o.textContent = zn(z);
+      sel.append(o);
     }
-    if ([...target.options].some(o => o.value === prev)) target.value = prev;
+    if (value && [...sel.options].some(o => o.value === value)) sel.value = value;
     else {
-      const pile = App.zones().find(z => z.type === 'pile' && z.side === App.mySide());
-      if (pile) target.value = pile.id;
+      const side = App.mySide();
+      const pile = App.zones().find(z => z.type === 'pile' && z.side === side && z.face === 'down') ||
+        App.zones().find(z => z.type === 'pile' && z.side === side);
+      if (pile) sel.value = pile.id;
     }
+  }
+
+  function renderGroups() {
+    const box = $('#slGroups');
+    box.textContent = '';
+    if (!groups.length) {
+      const p = document.createElement('p');
+      p.className = 'note';
+      p.textContent = img ? 'カードを見つけられませんでした。「手動で指定」で範囲を指定してください。' : '画像を選ぶと、カードを自動で見つけます。';
+      box.append(p);
+      return;
+    }
+    groups.forEach((g, i) => {
+      const row = document.createElement('div');
+      row.className = 'slgroup';
+      const sw = document.createElement('span');
+      sw.className = 'slgsw';
+      sw.style.background = GROUP_COLORS[i % GROUP_COLORS.length];
+      const name = document.createElement('span');
+      name.textContent = `まとまり${i + 1}`;
+      const cnt = document.createElement('span');
+      cnt.className = 'slgcount';
+      const sel = document.createElement('select');
+      sel.setAttribute('aria-label', `まとまり${i + 1}の追加先`);
+      zoneOptions(sel, g.target);
+      g.target = sel.value;
+      sel.onchange = () => { g.target = sel.value; };
+      const arrow = document.createElement('span');
+      arrow.textContent = '→';
+      row.append(sw, name, cnt, arrow, sel);
+      box.append(row);
+    });
+  }
+
+  function runDetect() {
+    groups = [];
+    if (!img) return;
+    try {
+      groups = DetectCards.detect(img).groups.map(g => ({ cells: g.cells, target: null }));
+    } catch (e) {
+      console.warn('card detection failed', e);
+    }
+    if (!groups.length && mode === 'auto') App.toast('カードを自動で見つけられませんでした。手動で範囲を指定してください');
+  }
+
+  function setMode(m) {
+    mode = m;
+    manual.clear();
+    copies.clear();
+    detectBlank();
+    renderGroups();
+    draw();
   }
 
   function imgPt(e) {
@@ -149,7 +221,7 @@ const Slicer = (() => {
   });
 
   cv.addEventListener('pointermove', e => {
-    if (!drag) return;
+    if (!drag || mode !== 'manual') return;
     const p = imgPt(e);
     if (!drag.moved && Math.hypot(p.x - drag.p.x, p.y - drag.p.y) * ds < 4) return;
     drag.moved = true;
@@ -166,30 +238,27 @@ const Slicer = (() => {
     draw();
   });
 
-  cv.addEventListener('pointerup', e => {
+  cv.addEventListener('pointerup', () => {
     if (!drag) return;
     const d = drag;
     drag = null;
     if (d.moved) { changed(); return; }
-    const v = vals();
-    for (let r = 0; r < v.rows; r++) {
-      for (let c = 0; c < v.cols; c++) {
-        const R = cellRect(v, r, c);
-        if (d.p.x >= R.x && d.p.x <= R.x + R.w && d.p.y >= R.y && d.p.y <= R.y + R.h) {
-          const k = key(r, c);
-          if (d.shift || $('#slClick').value === 'copies') {
-            if (excluded(k)) manual.set(k, true);
-            else copies.set(k, (copies.get(k) || 1) % 3 + 1);
-          } else manual.set(k, excluded(k));
-          draw();
-          return;
-        }
+    for (const { key: k, rect: R } of cells()) {
+      if (d.p.x >= R.x && d.p.x <= R.x + R.w && d.p.y >= R.y && d.p.y <= R.y + R.h) {
+        if (d.shift || $('#slClick').value === 'copies') {
+          if (excluded(k)) manual.set(k, true);
+          else copies.set(k, (copies.get(k) || 1) % 3 + 1);
+        } else manual.set(k, excluded(k));
+        draw();
+        return;
       }
     }
   });
 
   for (const k in F) F[k].addEventListener('input', changed);
   skip.addEventListener('change', changed);
+  $('#slModeAuto').addEventListener('click', () => setMode('auto'));
+  $('#slModeManual').addEventListener('click', () => setMode('manual'));
 
   $('#slFile').addEventListener('change', e => {
     const f = e.target.files[0];
@@ -201,36 +270,50 @@ const Slicer = (() => {
       F.x.value = 0; F.y.value = 0;
       F.w.value = im.width; F.h.value = im.height;
       F.rows.value = 1; F.cols.value = 1;
-      changed();
+      info.textContent = 'カードを探しています…';
+      setTimeout(() => {
+        runDetect();
+        setMode(groups.length ? 'auto' : 'manual');
+      }, 30);
     };
     im.onerror = () => App.toast('画像を読み込めませんでした');
     im.src = url;
   });
 
+  function cutCell(R) {
+    const oc = document.createElement('canvas');
+    oc.width = Math.round(R.w);
+    oc.height = Math.round(R.h);
+    oc.getContext('2d').drawImage(img, R.x, R.y, R.w, R.h, 0, 0, oc.width, oc.height);
+    return oc.toDataURL('image/jpeg', 0.9);
+  }
+
   $('#slCut').addEventListener('click', async () => {
     if (!img) return App.toast('先に画像を選んでください');
-    const v = vals();
-    const items = [];
-    for (let r = 0; r < v.rows; r++) {
-      for (let c = 0; c < v.cols; c++) {
-        if (excluded(key(r, c))) continue;
-        const R = cellRect(v, r, c);
-        if (R.w < 2 || R.h < 2) continue;
-        const oc = document.createElement('canvas');
-        oc.width = Math.round(R.w);
-        oc.height = Math.round(R.h);
-        oc.getContext('2d').drawImage(img, R.x, R.y, R.w, R.h, 0, 0, oc.width, oc.height);
-        items.push({ url: oc.toDataURL('image/jpeg', 0.9), copies: copies.get(key(r, c)) || 1 });
-      }
+    // Cards for each destination, in reading order.
+    const byTarget = new Map();
+    for (const { key, rect: R, group } of cells()) {
+      if (excluded(key) || R.w < 2 || R.h < 2) continue;
+      const zid = group >= 0 ? groups[group].target : target.value;
+      if (!zid) continue;
+      if (!byTarget.has(zid)) byTarget.set(zid, []);
+      byTarget.get(zid).push({ url: cutCell(R), copies: copies.get(key) || 1 });
     }
-    if (!items.length) return App.toast('切り出すマスがありません');
-    const name = target.selectedOptions[0] ? target.selectedOptions[0].textContent : '';
-    const n = await App.addCards(target.value, items);
-    App.toast(`${n}枚を「${name}」に追加しました`);
+    if (!byTarget.size) return App.toast('切り出すカードがありません');
+    const done = [];
+    for (const [zid, items] of byTarget) {
+      const n = await App.addCards(zid, items);
+      if ($('#slShuffle').checked) App.shuffleZone(zid);
+      const z = App.zones().find(o => o.id === zid);
+      done.push(`「${z ? zn(z) : ''}」に${n}枚`);
+    }
+    App.toast(done.join('、') + '追加しました');
+    if (mode === 'auto') ov.hidden = true;
   });
 
   function open() {
-    fillTargets();
+    zoneOptions(target, target.value);
+    renderGroups();
     ov.hidden = false;
     draw();
   }

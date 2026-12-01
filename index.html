@@ -158,37 +158,47 @@
 
 <div id="slicer" class="overlay" hidden>
   <div class="dlg wide">
-    <h2>画像からカードを切り出す</h2>
+    <h2>画像からカードを取り込む</h2>
     <div class="slrow">
       <input id="slFile" type="file" accept="image/*">
+      <div class="group seggroup">
+        <button id="slModeAuto" class="seg on">自動で見つける</button><button id="slModeManual" class="seg">手動で指定</button>
+      </div>
     </div>
-    <p class="note">画像の上をドラッグして範囲を指定してください。マスをクリックしたときの動作は下で選べます（Shift+クリックでも枚数を増やせます）。</p>
+    <div id="slAuto">
+      <p class="note">デッキ画像を選ぶと、カードを1枚ずつ自動で切り分けます。見出しで区切られたまとまり（メイン・エクストラなど）ごとに追加先を選べます。</p>
+      <div id="slGroups"></div>
+    </div>
+    <div id="slManual" hidden>
+      <p class="note">画像の上をドラッグして範囲を指定してください。</p>
+      <div class="slgrid">
+        <label>行 <input id="slRows" type="number" min="1" value="1"></label>
+        <label>列 <input id="slCols" type="number" min="1" value="1"></label>
+        <label>X <input id="slX" type="number" value="0"></label>
+        <label>Y <input id="slY" type="number" value="0"></label>
+        <label>幅 <input id="slW" type="number" value="0"></label>
+        <label>高さ <input id="slH" type="number" value="0"></label>
+        <label>横の間隔 <input id="slGx" type="number" min="0" value="0"></label>
+        <label>縦の間隔 <input id="slGy" type="number" min="0" value="0"></label>
+        <label>内側を削る <input id="slInset" type="number" min="0" value="0"></label>
+        <label class="chk"><input id="slSkip" type="checkbox" checked> 空白のマスを自動で除外</label>
+      </div>
+      <div class="slrow">
+        <label>追加先 <select id="slTarget"></select></label>
+      </div>
+    </div>
     <div class="slrow">
-      <label>マスをクリックしたとき
+      <label>カードをクリックしたとき
         <select id="slClick">
           <option value="toggle">除外 / 対象に戻す</option>
           <option value="copies">枚数を増やす（1→2→3→1）</option>
         </select>
       </label>
+      <label class="chk"><input id="slShuffle" type="checkbox" checked> 追加した山をシャッフル</label>
     </div>
     <div id="slCanvasWrap"><canvas id="slCanvas"></canvas></div>
-    <div class="slgrid">
-      <label>行 <input id="slRows" type="number" min="1" value="1"></label>
-      <label>列 <input id="slCols" type="number" min="1" value="1"></label>
-      <label>X <input id="slX" type="number" value="0"></label>
-      <label>Y <input id="slY" type="number" value="0"></label>
-      <label>幅 <input id="slW" type="number" value="0"></label>
-      <label>高さ <input id="slH" type="number" value="0"></label>
-      <label>横の間隔 <input id="slGx" type="number" min="0" value="0"></label>
-      <label>縦の間隔 <input id="slGy" type="number" min="0" value="0"></label>
-      <label>内側を削る <input id="slInset" type="number" min="0" value="0"></label>
-      <label class="chk"><input id="slSkip" type="checkbox" checked> 空白のマスを自動で除外</label>
-    </div>
-    <div class="slrow">
-      <label>追加先 <select id="slTarget"></select></label>
-      <span id="slInfo"></span>
-    </div>
     <div class="btnrow end">
+      <span id="slInfo"></span>
       <button id="slCut" class="primary">切り出して追加</button>
       <button id="slClose">閉じる</button>
     </div>
@@ -224,6 +234,7 @@
 <script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.5/dist/peerjs.min.js"></script>
 <script src="js/store.js"></script>
 <script src="js/app.js"></script>
+<script src="js/detect.js"></script>
 <script src="js/slicer.js"></script>
 <script src="js/watch.js"></script>
 </body>
