@@ -412,6 +412,8 @@ function cardEl(c, x, y, z, n) {
 
 function render() {
   const st = curState();
+  // The board size can change with undo, a replay frame or the room host's board.
+  if (board.style.width !== boardW(st) + 'px' || board.style.height !== boardH(st) + 'px') fit();
   const prev = {};
   if (!skipAnim) {
     board.querySelectorAll('.card').forEach(el => {
@@ -465,14 +467,17 @@ function fit() {
   const wrap = $('#boardWrap');
   const w = wrap.clientWidth - 8;
   const top = wrap.getBoundingClientRect().top;
-  const h = window.innerHeight - top - (replay || watch ? 60 : 8);
+  // Measured from the top of the page, so scrolling does not change the size.
+  const h = window.innerHeight - (top + window.scrollY) - (replay || watch ? 60 : 8);
   const st = curState();
   const BW = boardW(st), BH = boardH(st);
   board.style.width = BW + 'px';
   board.style.height = BH + 'px';
   const byW = w / BW;
   const byH = h / BH;
-  scale = Math.max(0.25, window.innerWidth > 800 ? Math.min(byW, byH) : byW);
+  // The whole board always fits on screen: on a phone a swipe on the board moves cards,
+  // so a board taller than the screen could not be scrolled past.
+  scale = Math.max(0.2, Math.min(byW, byH));
   const sc = $('#boardScaler');
   sc.style.width = BW * scale + 'px';
   sc.style.height = BH * scale + 'px';
@@ -500,7 +505,11 @@ function renderSide() {
   $('#editPanel').hidden = mode !== 'edit';
   $('#historyPanel').hidden = !replay;
   $('#playPanel .help').hidden = !!(replay || spectating());
-  if (mode === 'edit') renderZoneForm();
+  if (mode === 'edit') {
+    renderZoneForm();
+    if (document.activeElement !== $('#bsW')) $('#bsW').value = boardW(S);
+    if (document.activeElement !== $('#bsH')) $('#bsH').value = boardH(S);
+  }
   renderPreview();
   if (replay) renderHistory();
 }
@@ -1003,15 +1012,50 @@ function addZones(list) {
   });
 }
 
+// New zones go near the middle of the board, between the two sides.
+const midY = h => clamp(snap(boardH(S) / 2 - h / 2), 0, boardH(S) - h);
+
 document.querySelectorAll('[data-add]').forEach(b => {
-  b.onclick = () => addZones([makeZone({ type: b.dataset.add, x: 20, y: 360 })]);
+  b.onclick = () => {
+    const z = makeZone({ type: b.dataset.add, x: 20 });
+    z.w = Math.min(z.w, boardW(S) - 40);
+    z.y = midY(z.h);
+    addZones([z]);
+  };
 });
+
+// Changes the board size. Growing taller moves this side's zones down, so the new room
+// is in the middle between the two sides. Zones are kept inside the board.
+function resizeBoard(nw, nh) {
+  nw = clamp(snap(+nw || boardW(S)), 300, 3000);
+  nh = clamp(snap(+nh || boardH(S)), 300, 3000);
+  if (nw === boardW(S) && nh === boardH(S)) return renderSide();
+  act('盤面の大きさ', () => {
+    const dy = nh - boardH(S);
+    for (const z of S.zones) {
+      if (z.side === 0) z.y += dy;
+      z.w = Math.min(z.w, nw);
+      z.h = Math.min(z.h, nh);
+      z.x = clamp(z.x, 0, nw - z.w);
+      z.y = clamp(z.y, 0, nh - z.h);
+    }
+    S.bw = nw;
+    S.bh = nh;
+  });
+  fit();
+  render();
+}
+
+$('#bsW').onchange = () => resizeBoard($('#bsW').value, boardH(S));
+$('#bsH').onchange = () => resizeBoard(boardW(S), $('#bsH').value);
+$('#growMid').onclick = () => resizeBoard(boardW(S), boardH(S) + 120);
+$('#growRight').onclick = () => resizeBoard(boardW(S) + 100, boardH(S));
 
 $('#addRow').onclick = () => {
   const n = clamp(+$('#rowCount').value || 1, 1, 12);
   const list = [];
   for (let i = 0; i < n; i++) {
-    list.push(makeZone({ type: 'slot', name: '置き場' + (i + 1), x: Math.min(20 + i * 90, boardW(S) - 80), y: Math.round(boardH(S) / 2 / 10) * 10 - 50 }));
+    list.push(makeZone({ type: 'slot', name: '置き場' + (i + 1), x: Math.min(20 + i * 90, boardW(S) - 80), y: midY(106) }));
   }
   addZones(list);
 };

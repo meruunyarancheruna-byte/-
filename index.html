@@ -65,6 +65,16 @@
       <p class="note">選んでいる操作の後ろに挿入します。編集はすぐ保存されます。Space で再生/停止、← → で1手ずつ。</p>
     </section>
     <section id="editPanel" hidden>
+      <div class="boardsize">
+        <span class="bslabel">盤面の大きさ</span>
+        <label>幅 <input id="bsW" type="number" min="300" max="3000" step="10"></label>
+        <label>高さ <input id="bsH" type="number" min="300" max="3000" step="10"></label>
+      </div>
+      <div class="btnrow">
+        <button id="growMid" title="自分側のゾーンを下にずらして、相手側とのあいだに空きを作ります">真ん中を広げる</button>
+        <button id="growRight">右を広げる</button>
+      </div>
+      <hr>
       <div class="btnrow">
         <button data-add="slot">＋置き場</button>
         <button data-add="pile">＋山</button>

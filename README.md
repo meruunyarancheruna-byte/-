@@ -21,6 +21,7 @@ Open `index.html` in a browser (Chrome or Edge recommended). No build step or se
 - **Card details**: click a card to show it large in the side panel, and give it a name and a memo.
 - **Marks**: from the card menu, mark a card as activated (a flash that also shows in the replay), add it to a numbered chain, target it, highlight it, or mark it as negated. "すべてのマークを外す" clears them.
 - **Tokens**: right-click an empty zone to place a card with no image, labelled with a name you type.
+- **Board size**: in 盤面編集, set the width and height, or use 真ん中を広げる (taller, with the new room between the two sides: your zones move down) and 右を広げる. New zones are placed in the middle. The whole board is always scaled to fit the screen, so a bigger board shows smaller cards.
 - Mirror your side of the board to create the opponent's side.
 - Undo (Ctrl+Z) and redo (Ctrl+Y or Ctrl+Shift+Z).
 - **Record and replay**: the record button shows how many actions have been recorded, and "テキスト表示" records a large on-screen caption (for example "ターン終了"). In the replay, cards animate to their new place. You can play at 0.5x to 3x, use Space to play or pause and the arrow keys to step, jump to any action in the history list, and continue playing from any point.

@@ -570,3 +570,8 @@ html, body { overscroll-behavior-y: none; }   /* the page handles the pull itsel
 #ptr.ready { color: var(--text); border-color: var(--accent); }
 #ptr.spinning .ptr-icon { animation: ptr-spin 0.7s linear infinite; }
 @keyframes ptr-spin { to { transform: rotate(360deg); } }
+
+/* board size in the layout editor */
+.boardsize { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin: 6px 0; }
+.boardsize .bslabel { color: var(--muted); font-size: 12px; flex-basis: 100%; }
+.boardsize label { display: flex; align-items: center; gap: 4px; }
