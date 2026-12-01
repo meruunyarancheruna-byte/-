@@ -80,6 +80,7 @@ const Slicer = (() => {
     $('#slModeAuto').classList.toggle('on', mode === 'auto');
     $('#slModeManual').classList.toggle('on', mode === 'manual');
     $('#slAuto').hidden = mode !== 'auto';
+    cv.style.touchAction = mode === 'manual' ? 'none' : 'pan-y';   // let a swipe scroll unless selecting an area
     $('#slManual').hidden = mode !== 'manual';
     if (!img) {
       cv.width = 10; cv.height = 10;
@@ -214,17 +215,22 @@ const Slicer = (() => {
     return { x: (e.clientX - r.left) * (cv.width / r.width) / ds, y: (e.clientY - r.top) * (cv.height / r.height) / ds };
   }
 
+  // Only a tap (no movement) includes, excludes or adds copies of a card. In automatic mode a
+  // swipe scrolls the page; in manual mode a drag selects the area.
   cv.addEventListener('pointerdown', e => {
     if (!img) return;
-    cv.setPointerCapture(e.pointerId);
-    drag = { p: imgPt(e), moved: false, shift: e.shiftKey };
+    if (mode === 'manual') cv.setPointerCapture(e.pointerId);
+    drag = { p: imgPt(e), sx: e.clientX, sy: e.clientY, moved: false, shift: e.shiftKey };
   });
 
+  cv.addEventListener('pointercancel', () => { drag = null; });   // the browser took the touch to scroll
+
   cv.addEventListener('pointermove', e => {
-    if (!drag || mode !== 'manual') return;
-    const p = imgPt(e);
-    if (!drag.moved && Math.hypot(p.x - drag.p.x, p.y - drag.p.y) * ds < 4) return;
+    if (!drag) return;
+    if (!drag.moved && Math.hypot(e.clientX - drag.sx, e.clientY - drag.sy) < 8) return;
     drag.moved = true;
+    if (mode !== 'manual') return;
+    const p = imgPt(e);
     const x0 = clamp(Math.min(p.x, drag.p.x), 0, img.width);
     const y0 = clamp(Math.min(p.y, drag.p.y), 0, img.height);
     const x1 = clamp(Math.max(p.x, drag.p.x), 0, img.width);
@@ -242,7 +248,7 @@ const Slicer = (() => {
     if (!drag) return;
     const d = drag;
     drag = null;
-    if (d.moved) { changed(); return; }
+    if (d.moved) { if (mode === 'manual') changed(); return; }
     for (const { key: k, rect: R } of cells()) {
       if (d.p.x >= R.x && d.p.x <= R.x + R.w && d.p.y >= R.y && d.p.y <= R.y + R.h) {
         if (d.shift || $('#slClick').value === 'copies') {
