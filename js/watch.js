@@ -64,6 +64,7 @@ const Watch = (() => {
         if (!c) continue;
         const secretHere = side != null && z.side !== side && isSecret(z) && !c.revealed;
         visible[id] = spectator ? c.faceUp && !secretHere : z.side === side || (c.faceUp && (!isSecret(z) || !!c.revealed));
+        if (c.peek && !c.faceUp) visible[id] = true;   // face down, but the owner lets others look
         if (!visible[id]) { delete c.name; delete c.memo; }
       }
     }

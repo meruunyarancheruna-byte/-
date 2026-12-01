@@ -65,8 +65,10 @@ function hiddenHere(c, z) {
 }
 
 // May this screen look at the card's face (large preview, pile view)?
+// c.peek: a face-down card the owner lets the other player look at (it stays face down).
 function canSee(c, z) {
   const side = viewSide();
+  if (c.peek && !c.faceUp) return true;
   if (spectating()) return !hiddenHere(c, z);
   if (side == null) return true;
   return z.side === side || !hiddenHere(c, z);
@@ -351,6 +353,7 @@ function moveCard(cid, toZid, index) {
   else if (z.face === 'down') c.faceUp = false;
   if (z.type !== 'slot') c.rot = false;
   delete c.revealed;   // shown to the opponent only while it stays where it was shown
+  delete c.peek;
 }
 
 function shuffle(zid) {
@@ -528,7 +531,10 @@ function cardEl(c, x, y, z, n) {
     const t = div('tname');
     t.textContent = cardName(c);
     el.append(t);
-  } else el.classList.add('back');
+  } else {
+    el.classList.add('back');
+    if (c.peek) { const m = div('peek'); m.textContent = '確認可'; el.append(m); }
+  }
   if (c.rot) el.classList.add('rot');
   if (z.type === 'pile' && n > 1) el.classList.add('stack');
   if (c.hl) el.classList.add('hl');
@@ -912,7 +918,7 @@ function cardMenu(cid, x, y) {
     { label: c.hl ? 'ハイライトを外す' : 'ハイライト', fn: () => upd('ハイライト', o => { o.hl = !o.hl; }) },
     { label: c.neg ? '無効マークを外す' : '無効マーク', fn: () => upd('無効', o => { o.neg = !o.neg; }) },
     { sep: true },
-    { label: c.faceUp ? '裏向きにする' : '表向きにする', fn: () => upd('表裏', o => { o.faceUp = !o.faceUp; }) },
+    { label: c.faceUp ? '裏向きにする' : '表向きにする', fn: () => upd('表裏', o => { o.faceUp = !o.faceUp; delete o.peek; }) },
     { label: z.role === 'mana' ? (c.rot ? 'アンタップ' : 'タップ（マナを捻る）') : z.role === 'battle' ? (c.rot ? 'アンタップ' : 'タップ') : c.rot ? '縦向きにする' : '横向きにする',
       fn: () => upd(z.role ? (c.rot ? 'アンタップ' : 'タップ') : '縦横', o => { o.rot = !o.rot; }) },
     { label: `カウンター +1（${c.counter || 0}）`, fn: () => upd('カウンター', o => { o.counter = (o.counter || 0) + 1; }) },
@@ -923,6 +929,9 @@ function cardMenu(cid, x, y) {
   if (mana && z.role !== 'mana') items.push({ label: 'マナチャージ', fn: () => act(`マナチャージ: ${nm}`, () => moveCard(cid, mana.id)) });
   const hand = handOf(sideOf(z));
   if (z.role === 'shield' && hand) items.push({ label: 'ブレイク（手札へ）', fn: () => act(`ブレイク: ${zn(z)}`, () => moveCard(cid, hand.id)) });
+  if (!c.faceUp && z.type !== 'pile' && seen && mayReveal(z)) {
+    items.push({ label: c.peek ? '相手の確認をやめる' : '裏向きのまま相手に見せる', fn: () => upd(c.peek ? '確認をやめる' : '裏向きのまま見せる', o => { if (o.peek) delete o.peek; else o.peek = true; }) });
+  }
   if (isSecret(z) && seen && mayReveal(z)) {
     items.push({ label: c.revealed ? '公開をやめる' : '相手に公開する', fn: () => upd(c.revealed ? '公開をやめる' : '公開', o => { if (o.revealed) delete o.revealed; else o.revealed = true; }) });
   }
@@ -1150,7 +1159,7 @@ function tap(gs, e) {
   const now = Date.now();
   if (lastTap.cid === gs.cid && now - lastTap.t < 350) {
     lastTap = { cid: null, t: 0 };
-    act('表裏', () => { const c = S.cards[gs.cid]; c.faceUp = !c.faceUp; });
+    act('表裏', () => { const c = S.cards[gs.cid]; c.faceUp = !c.faceUp; delete c.peek; });
     return;
   }
   lastTap = { cid: gs.cid, t: now };

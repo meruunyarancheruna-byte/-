@@ -621,3 +621,21 @@ button:disabled:hover { border-color: var(--line); }
   font-weight: bold;
   pointer-events: none;
 }
+
+/* a face-down card the other player may look at */
+.peek {
+  position: absolute;
+  left: 50%;
+  bottom: 4px;
+  transform: translateX(-50%);
+  padding: 0 4px;
+  height: 16px;
+  line-height: 16px;
+  border-radius: 8px;
+  background: #2f7a4a;
+  color: #fff;
+  font-size: 10px;
+  font-weight: bold;
+  white-space: nowrap;
+  pointer-events: none;
+}
