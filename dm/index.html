@@ -1,0 +1,404 @@
+<!DOCTYPE html>
+<!-- デュエマ一人回し: a friend's page, ported here with permission. Changes: the card data is
+     loaded from a file the user chooses (kept in this browser, not in the repository), the card
+     back is drawn with CSS, and there are links to the card table and an app manifest. -->
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#0e1116">
+<link rel="manifest" href="../manifest.webmanifest">
+<link rel="icon" href="../icons/icon-192.png">
+<link rel="apple-touch-icon" href="../icons/apple-touch-icon.png">
+<title>デュエマ一人回し</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Zen+Kaku+Gothic+New:wght@500;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: 練習台。説明より操作、盤面が主役
+   IDEA: 夜のプレイマットに置いた一人回し用の対戦台
+   PICTURE: 相手の台、自分のバトルゾーン、マナ、手札。カードは文明色の枠のテキストカード（画像があれば画像）
+   COLOUR and TYPE: 濃紺のマット、文明色（光#f3d34a 水#3d9be9 闇#8a7ba8 火#ef5a4c 自然#3fb46a 無色#a3a9b3）。Zen Kaku Gothic New
+   LAYOUT: 上部タブ。対戦は縦一列（相手→場→各ゾーン→マナ→手札→操作バー）、狭い画面優先 */
+:root{color-scheme:dark;--bg:#0e1116;--mat:#161b23;--zone:#1d2430;--line:#2c3544;--ink:#eef1f5;--sub:#98a3b3;--acc:#6ee7b7;--warn:#ffb86b;--kill:#ff5d6c;
+--l:#f3d34a;--w:#3d9be9;--d:#8a7ba8;--f:#ef5a4c;--n:#3fb46a;--c:#a3a9b3}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 "Zen Kaku Gothic New",system-ui,sans-serif;overflow-x:clip;padding-bottom:76px}
+button,input,select,textarea{font:inherit;color:var(--ink)}
+button{min-height:40px;border-radius:9px;border:1px solid var(--line);background:#232b38;padding:0 12px;cursor:pointer}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+button.pri{background:var(--acc);color:#0b1a14;border-color:var(--acc);font-weight:700}
+button.sm{min-height:34px;padding:0 9px;font-size:14px}
+input,select,textarea{background:#11161d;border:1px solid var(--line);border-radius:9px;min-height:42px;padding:0 10px;font-size:16px}
+textarea{padding:8px 10px;width:100%;min-height:160px}
+.top{position:sticky;top:0;z-index:20;background:rgba(14,17,22,.94);backdrop-filter:blur(6px);border-bottom:1px solid var(--line);display:flex;gap:6px;align-items:center;padding:8px max(3vw,10px)}
+.top h1{font-size:17px;margin:0 auto 0 0}
+.tab[aria-pressed=true]{background:var(--acc);color:#0b1a14;border-color:var(--acc);font-weight:700}
+.wrap{max-width:1000px;margin:0 auto;padding:12px max(3vw,10px)}
+.hidden{display:none!important}
+.box{background:var(--mat);border:1px solid var(--line);border-radius:12px;padding:10px;margin-bottom:10px}
+.row{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.lbl{font-size:13px;color:var(--sub)}
+h2{font-size:16px;margin:0 0 8px}
+.res{max-height:300px;overflow:auto;margin-top:8px;border-top:1px solid var(--line)}
+.ri{display:flex;gap:8px;align-items:center;padding:6px 2px;border-bottom:1px solid #222a36}
+.ri .nm{flex:1;cursor:pointer}.ri .meta{font-size:12px;color:var(--sub)}
+.dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:2px;vertical-align:middle}
+.cnt{font-variant-numeric:tabular-nums;font-weight:700;min-width:1.6em;text-align:center}
+.warn{color:var(--warn);font-size:13px}
+/* 対戦 */
+.opp{display:grid;gap:6px}
+.chips{display:flex;gap:6px;flex-wrap:wrap}
+.chip{display:inline-flex;align-items:center;gap:5px;background:var(--zone);border:1px solid var(--line);border-radius:999px;min-height:36px;padding:0 11px;font-size:14px}
+.chip b{font-variant-numeric:tabular-nums}
+.pips{display:flex;gap:4px;flex-wrap:wrap}
+.pip{width:22px;height:30px;border-radius:4px;background:#3b4658;border:1px solid #5a6a84;cursor:pointer;padding:0;min-height:0}
+.zone{background:var(--zone);border-radius:10px;padding:6px;margin-bottom:8px}
+.zone>.zh{display:flex;justify-content:space-between;align-items:center;font-size:13px;color:var(--sub);margin:0 2px 4px}
+.cards{display:flex;gap:6px;flex-wrap:wrap;min-height:60px}
+.scroll{flex-wrap:nowrap;overflow-x:auto;padding-bottom:4px;scroll-snap-type:x proximity}
+.scroll>*{flex:none;scroll-snap-align:start}
+.card{position:relative;width:72px;height:100px;border-radius:7px;border:2px solid var(--cc,#555);background:#121820;overflow:hidden;cursor:pointer;padding:0;text-align:left;transition:transform .2s}
+.card.tap{transform:rotate(90deg) scale(.85)}
+.card img{width:100%;height:100%;object-fit:cover;display:block}
+.card .co{position:absolute;left:3px;top:3px;width:20px;height:20px;border-radius:50%;background:var(--cc,#555);color:#0b0e12;font-weight:700;font-size:12px;display:grid;place-items:center}
+.card .nm{position:absolute;left:4px;right:3px;top:26px;font-size:11px;line-height:1.25;max-height:56px;overflow:hidden;color:var(--ink)}
+.card .pw{position:absolute;left:4px;bottom:3px;font-size:11px;font-weight:700}
+.card .st{position:absolute;right:3px;bottom:3px;font-size:11px;background:var(--acc);color:#0b1a14;border-radius:6px;padding:0 4px;font-weight:700}
+.card.back{--cc:#2a3240;background:repeating-linear-gradient(45deg,rgba(255,255,255,.07) 0 4px,transparent 4px 8px),linear-gradient(135deg,#1b2a5a,#0d1a3a)}
+.card.nb{background:repeating-linear-gradient(45deg,rgba(255,255,255,.07) 0 4px,transparent 4px 8px),linear-gradient(135deg,#1b2a5a,#0d1a3a)}
+.card.nb .lab{position:absolute;left:0;right:0;bottom:0;background:rgba(8,11,16,.86);padding:3px 4px 4px;border-top:2px solid var(--cc)}
+.card.nb .lab .nm{position:static;max-height:none;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.card.nb .lab .pw{position:static;display:block;color:var(--sub);font-weight:500}
+.mana .card{width:54px;height:76px}.mana .card .nm{font-size:10px;top:22px}
+.mini{font-size:13px;color:var(--sub)}
+.bar{position:fixed;left:0;right:0;bottom:0;z-index:20;background:rgba(14,17,22,.96);border-top:1px solid var(--line);display:flex;gap:6px;padding:8px max(3vw,10px);overflow-x:auto}
+.bar button{flex:none}
+.log{font-size:13px;color:var(--sub);max-height:120px;overflow:auto}
+.log p{margin:0 0 2px}
+/* シート */
+.sheet{position:fixed;inset:0;z-index:40;background:rgba(0,0,0,.55);display:flex;align-items:flex-end;justify-content:center}
+.sheet>div{background:#151a22;border:1px solid var(--line);border-radius:16px 16px 0 0;width:min(640px,100%);max-height:86vh;overflow:auto;padding:14px 14px 22px}
+.sheet h3{margin:0 0 4px;font-size:17px}
+.sheet .tx{font-size:14px;color:#d5dbe4;white-space:pre-wrap;margin:6px 0 10px}
+.sheet .acts{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:6px;margin-top:8px}
+.toast{position:fixed;left:50%;bottom:84px;transform:translateX(-50%);z-index:50;background:#26303f;border:1px solid var(--line);border-radius:10px;padding:8px 14px;font-size:14px;max-width:90vw}
+@media(min-width:760px){.card{width:84px;height:117px}.card .nm{font-size:12px;max-height:70px}}
+.top a.back{color:var(--sub);text-decoration:none;font-size:14px;border:1px solid var(--line);border-radius:9px;padding:8px 10px;min-height:40px;display:inline-flex;align-items:center}
+#dataBox .row{margin-top:8px}
+</style>
+</head>
+<body>
+<div class="top">
+ <a class="back" href="../">← 盤面</a><h1>デュエマ一人回し</h1>
+ <button class="tab" id="tDeck" aria-pressed="true">デッキ</button>
+ <button class="tab" id="tPlay" aria-pressed="false">対戦</button>
+</div>
+
+<!-- デッキ -->
+<div class="wrap" id="vDeck">
+ <div class="box">
+  <div class="row"><select id="deckSel" aria-label="デッキを選ぶ" style="flex:1 1 200px"></select>
+   <button id="dNew">新規</button><button id="dRen">名前変更</button><button id="dDel">削除</button></div>
+  <p class="mini" id="dStat" style="margin:8px 0 0"></p>
+ </div>
+ <div class="box" id="dataBox">
+  <h2>カードデータ</h2>
+  <p class="mini" id="dataMsg" style="margin:0">カードデータ（cards.json）を選んでください。このブラウザの中に保存され、次からは自動で読み込みます。</p>
+  <div class="row"><input type="file" id="dataIn" accept=".json,application/json" style="flex:1 1 220px"><button id="dataDel" class="sm hidden">カードデータを消す</button></div>
+ </div>
+ <div class="box">
+  <h2>カードを探して追加</h2>
+  <input id="q" placeholder="カード名の一部（例：シャチホコ）" style="width:100%" autocomplete="off">
+  <div class="res" id="res"><p class="mini" style="margin:8px 2px" id="loadMsg">カードデータを読み込み中…</p></div>
+ </div>
+ <div class="box"><h2>デッキの中身</h2><div id="deckList"></div></div>
+ <div class="box">
+  <h2>テキストで読み書き</h2>
+  <p class="mini" style="margin:0 0 6px">1行に「枚数 カード名」。「[超次元]」「[超GR]」の行より下はそのゾーンに入ります。</p>
+  <textarea id="txt"></textarea>
+  <div class="row" style="margin-top:6px"><button id="tOut">今のデッキを書き出す</button><button id="tIn">この内容で置き換える</button><button id="tCopy">コピー</button></div>
+ </div>
+</div>
+
+<!-- 対戦 -->
+<div class="wrap hidden" id="vPlay">
+ <div class="box" id="setup">
+  <h2>対戦の準備</h2>
+  <div class="row"><span class="lbl">自分</span><select id="myDeck" style="flex:1 1 180px"></select></div>
+  <div class="row" style="margin-top:6px"><span class="lbl">相手</span><select id="opDeck" style="flex:1 1 180px"></select></div>
+  <div class="row" style="margin-top:6px"><span class="lbl">順番</span><select id="first"><option value="me">自分が先攻</option><option value="op">自分が後攻</option></select>
+   <button class="pri" id="start">対戦開始</button></div>
+  <p class="mini" style="margin:8px 0 0">相手はボットです。自分のターンの間は何もせず、相手のターンにアンタップ・ドロー・マナチャージだけします。</p>
+ </div>
+ <div id="game" class="hidden">
+  <div class="box opp">
+   <div class="row" style="justify-content:space-between"><b>相手</b><span class="mini" id="turnInfo"></span></div>
+   <div class="chips">
+    <button class="chip" id="oHand">手札 <b id="oHandN"></b></button>
+    <button class="chip" id="oDeckC">山札 <b id="oDeckN"></b></button>
+    <span class="chip">マナ <b id="oManaN"></b></span>
+    <button class="chip" id="oGrave">墓地 <b id="oGraveN"></b></button>
+   </div>
+   <div><span class="lbl">シールド（押すとブレイク）</span><div class="pips" id="oSh"></div></div>
+   <div class="cards" id="oBz" style="min-height:0"></div>
+  </div>
+
+  <div class="zone"><div class="zh"><span>自分のバトルゾーン</span><span id="bzN"></span></div><div class="cards" id="bz"></div></div>
+  <div class="chips" style="margin-bottom:8px">
+   <button class="chip" id="cDeck">山札 <b id="deckN"></b></button>
+   <button class="chip" id="cSh">シールド <b id="shN"></b></button>
+   <button class="chip" id="cGrave">墓地 <b id="graveN"></b></button>
+   <button class="chip" id="cHyper">超次元 <b id="hyperN"></b></button>
+   <button class="chip" id="cGr">超GR <b id="grN"></b></button>
+  </div>
+  <div class="zone mana"><div class="zh"><span>マナ</span><span id="manaInfo"></span></div><div class="cards scroll" id="mana"></div></div>
+  <div class="zone"><div class="zh"><span>手札</span><span id="handN"></span></div><div class="cards scroll" id="hand"></div></div>
+  <div class="box"><div class="row" style="justify-content:space-between"><b style="font-size:14px">ログ</b><button class="sm" id="quit">対戦をやめる</button></div><div class="log" id="log"></div></div>
+ </div>
+</div>
+
+<div class="bar hidden" id="bar">
+ <button class="pri" id="endTurn">ターン終了</button>
+ <button id="draw">1枚引く</button>
+ <button id="undo">元に戻す</button>
+ <button id="untapAll">全アンタップ</button>
+ <button id="shuffle">山札シャッフル</button>
+</div>
+<div id="sheet"></div>
+<input type="file" id="imgIn" accept="image/*" class="hidden">
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const LS={get(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v));return true}catch(e){return false}}};
+let DB=[],BY={};
+const CIV={'光':'l','水':'w','闇':'d','火':'f','自然':'n'};
+function civs(c){return (c||'').split('/').map(x=>CIV[x]).filter(Boolean)}
+function col(c){const v=civs(c);return v.length?'var(--'+v[0]+')':'var(--c)'}
+function face(nm,f){const d=BY[nm];if(!d)return['','',  '','','',''];return d[1][Math.min(f||0,d[1].length-1)]}
+const isHyper=nm=>{const t=(BY[nm]?.[1]||[]).map(x=>x[0]).join();return /サイキック|ドラグハート|デュエルメイト/.test(t)};
+const isGR=nm=>/^GR/.test(BY[nm]?.[1]?.[0]?.[0]||'');
+const norm=s=>s.normalize('NFKC').toLowerCase().replace(/[\s　・･]/g,'');
+
+/* ---------- デッキ ---------- */
+const SAMPLE={name:'サンプル：シャチホコ・ブソウ（マグナム版）',main:{'天下統一シャチホコ・カイザー':4,'鬼人形ブソウ＆ボーグ / ヒーハー・ブースト':4,'百発人形マグナム':4,'戦略のD・H アツト':4,'天災 デドダム':4,'ハンプティ・ルピア':4,'ノワー・ルピア':4,'フェアリー・ライフ':4,'ボーンおどり・チャージャー':4,'スーパー・デーモン・ハンド':4},hyper:{'ギル・トップギア / GQ 突風-890':4,'千両力士 多禍の泥粋 / 大感動！ディス・イズ・大横綱':1},gr:{}};
+let decks=LS.get('dm_decks',null);if(!decks||!decks.length)decks=[SAMPLE];
+let cur=0;const saveDecks=()=>LS.set('dm_decks',decks);
+const D=()=>decks[cur];
+const sum=o=>Object.values(o).reduce((a,b)=>a+b,0);
+function renderDeckSel(){
+ const o=decks.map((d,i)=>'<option value="'+i+'">'+esc(d.name)+'</option>').join('');
+ $('deckSel').innerHTML=o;$('deckSel').value=cur;
+ $('myDeck').innerHTML=o;$('opDeck').innerHTML='<option value="-1">ダミー（名前のないカード40枚）</option>'+o;
+}
+function renderDeck(){
+ const d=D();let h='';
+ for(const [z,lab] of [['main','メイン'],['hyper','超次元'],['gr','超GR']]){
+  const ent=Object.entries(d[z]);if(z!=='main'&&!ent.length)continue;
+  h+='<p class="lbl" style="margin:8px 0 2px">'+lab+'（'+sum(d[z])+'枚）</p>';
+  h+=ent.map(([n,c])=>{const f=face(n,0);return '<div class="ri"><span class="dot" style="background:'+col(f[1])+'"></span><span class="nm" data-info="'+esc(n)+'">'+esc(n)+' <span class="meta">'+esc(f[2])+'</span>'+(BY[n]?'':' <span class="warn">（データに無い名前）</span>')+'</span><button class="sm" data-z="'+z+'" data-n="'+esc(n)+'" data-d="-1">−</button><span class="cnt">'+c+'</span><button class="sm" data-z="'+z+'" data-n="'+esc(n)+'" data-d="1">＋</button></div>'}).join('')||'<p class="mini">まだ空です。</p>';
+ }
+ $('deckList').innerHTML=h;
+ const w=[];const m=sum(d.main);if(m!==40)w.push('メインが'+m+'枚（40枚にしてください）');
+ if(sum(d.hyper)>8)w.push('超次元が8枚を超えています');const g=sum(d.gr);if(g&&g!==12)w.push('超GRは12枚です（今'+g+'枚）');
+ for(const z of ['main','hyper','gr'])for(const [n,c] of Object.entries(d[z]))if(c>4)w.push(n+'が'+c+'枚（同名は4枚まで）');
+ for(const [n] of Object.entries(d.main))if(BY[n]?.[2])w.push(n+'は殿堂（1枚まで）の可能性があります');
+ $('dStat').innerHTML='メイン '+m+'／超次元 '+sum(d.hyper)+'／超GR '+g+(w.length?'<br><span class="warn">'+w.map(esc).join('<br>')+'</span>':'');
+}
+function addCard(n,z,dlt){const d=D();z=z||(isHyper(n)?'hyper':isGR(n)?'gr':'main');d[z][n]=(d[z][n]||0)+dlt;if(d[z][n]<=0)delete d[z][n];saveDecks();renderDeck()}
+$('deckList').onclick=e=>{const b=e.target.closest('button[data-z]');if(b)return addCard(b.dataset.n,b.dataset.z,+b.dataset.d);const i=e.target.closest('[data-info]');if(i)info(i.dataset.info)};
+$('deckSel').onchange=()=>{cur=+$('deckSel').value;renderDeck()};
+$('dNew').onclick=()=>ask('新しいデッキの名前','新しいデッキ',v=>{decks.push({name:v,main:{},hyper:{},gr:{}});cur=decks.length-1;saveDecks();renderDeckSel();renderDeck()});
+$('dRen').onclick=()=>ask('デッキの名前',D().name,v=>{D().name=v;saveDecks();renderDeckSel()});
+$('dDel').onclick=()=>confirmBox('「'+D().name+'」を削除しますか？',()=>{decks.splice(cur,1);if(!decks.length)decks=[{name:'新しいデッキ',main:{},hyper:{},gr:{}}];cur=0;saveDecks();renderDeckSel();renderDeck()});
+let qt;$('q').oninput=()=>{clearTimeout(qt);qt=setTimeout(search,150)};
+function search(){
+ const k=norm($('q').value);if(!k){$('res').innerHTML='';return}
+ const r=[];for(const c of DB){if(c.k.includes(k)){r.push(c);if(r.length>=60)break}}
+ $('res').innerHTML=r.map(c=>{const f=c[1][0];return '<div class="ri"><span class="dot" style="background:'+col(f[1])+'"></span><span class="nm" data-info="'+esc(c[0])+'">'+esc(c[0])+'<br><span class="meta">'+esc(f[0])+'・'+esc(f[1])+'・コスト'+esc(f[2])+(c[2]?'・殿堂':'')+'</span></span><button class="sm" data-add="'+esc(c[0])+'">追加</button></div>'}).join('')||'<p class="mini" style="margin:8px 2px">見つかりません。</p>';
+}
+$('res').onclick=e=>{const b=e.target.closest('[data-add]');if(b){addCard(b.dataset.add,null,1);toast(b.dataset.add+' を追加');return}const i=e.target.closest('[data-info]');if(i)info(i.dataset.info)};
+$('tOut').onclick=()=>{const d=D();let s=Object.entries(d.main).map(([n,c])=>c+' '+n).join('\n');if(sum(d.hyper))s+='\n[超次元]\n'+Object.entries(d.hyper).map(([n,c])=>c+' '+n).join('\n');if(sum(d.gr))s+='\n[超GR]\n'+Object.entries(d.gr).map(([n,c])=>c+' '+n).join('\n');$('txt').value=s};
+$('tIn').onclick=()=>{const d={name:D().name,main:{},hyper:{},gr:{}};let z='main';const bad=[];
+ for(let line of $('txt').value.split('\n')){line=line.trim();if(!line)continue;if(/超次元/.test(line)&&/^\[|^【/.test(line)){z='hyper';continue}if(/GR/.test(line)&&/^\[|^【/.test(line)){z='gr';continue}
+  const m=line.match(/^(\d+)\s*[x×枚]?\s*(.+)$/);if(!m)continue;let n=m[2].trim();
+  if(!BY[n]){const k=norm(n);const hit=DB.find(c=>norm(c[0])===k)||DB.find(c=>norm(c[0]).startsWith(k));if(hit)n=hit[0];else bad.push(n)}
+  d[z][n]=(d[z][n]||0)+(+m[1])}
+ decks[cur]=d;saveDecks();renderDeck();toast(bad.length?'見つからない名前：'+bad.slice(0,3).join('、'):'読み込みました')};
+$('tCopy').onclick=()=>{navigator.clipboard.writeText($('txt').value).then(()=>toast('コピーしました'),()=>toast('コピーできませんでした'))};
+
+/* ---------- 画像 ---------- */
+const img=n=>{try{return localStorage.getItem('dm_img:'+n)}catch(e){return null}};
+let imgFor=null;
+$('imgIn').onchange=()=>{const f=$('imgIn').files[0];if(!f||!imgFor)return;const r=new FileReader();r.onload=()=>{const im=new Image();im.onload=()=>{const W=240,H=Math.round(im.height*W/im.width);const cv=document.createElement('canvas');cv.width=W;cv.height=H;cv.getContext('2d').drawImage(im,0,0,W,H);
+ try{localStorage.setItem('dm_img:'+imgFor,cv.toDataURL('image/jpeg',.8));toast('画像を設定しました');render()}catch(e){toast('保存できませんでした（容量がいっぱいの可能性）')}closeSheet()};im.src=r.result};r.readAsDataURL(f);$('imgIn').value=''};
+
+/* ---------- シート・小物 ---------- */
+function sheet(html){$('sheet').innerHTML='<div class="sheet" id="sh"><div>'+html+'</div></div>';$('sh').onclick=e=>{if(e.target.id==='sh')closeSheet()}}
+function closeSheet(){$('sheet').innerHTML=''}
+let tt;function toast(m){clearTimeout(tt);let t=document.querySelector('.toast');if(!t){t=document.createElement('div');t.className='toast';document.body.appendChild(t)}t.textContent=m;tt=setTimeout(()=>t.remove(),2200)}
+function ask(title,def,cb){sheet('<h3>'+esc(title)+'</h3><input id="askI" style="width:100%;margin:8px 0" value="'+esc(def)+'"><div class="row"><button class="pri" id="askOk">決定</button><button id="askNo">やめる</button></div>');
+ $('askOk').onclick=()=>{const v=$('askI').value.trim();closeSheet();if(v)cb(v)};$('askNo').onclick=closeSheet}
+function confirmBox(m,cb){sheet('<h3>'+esc(m)+'</h3><div class="row" style="margin-top:10px"><button class="pri" id="cOk">はい</button><button id="cNo">いいえ</button></div>');$('cOk').onclick=()=>{closeSheet();cb()};$('cNo').onclick=closeSheet}
+function cardText(n){const d=BY[n];if(!d)return '（データにないカード）';return d[1].map((f,i)=>(d[1].length>1?'【'+(i+1)+'面】':'')+[f[0],f[1],f[2]!==''?'コスト'+f[2]:'',f[3]!==''?'パワー'+f[3]:'',f[4]].filter(Boolean).join('・')+'\n'+f[5].split(' / ').join('\n')).join('\n\n')}
+function info(n){sheet('<h3>'+esc(n)+'</h3>'+(img(n)?'<img src="'+img(n)+'" alt="" style="width:160px;border-radius:8px;float:right;margin:0 0 6px 8px">':'')+'<div class="tx">'+esc(cardText(n))+'</div><div class="row" style="clear:both"><button id="setImg">画像を設定</button>'+(img(n)?'<button id="rmImg">画像を消す</button>':'')+'<button id="clsI">閉じる</button></div>');
+ $('setImg').onclick=()=>{imgFor=n;$('imgIn').click()};if($('rmImg'))$('rmImg').onclick=()=>{try{localStorage.removeItem('dm_img:'+n)}catch(e){}closeSheet();render()};$('clsI').onclick=closeSheet}
+
+/* ---------- 対戦 ---------- */
+let G=null,hist=[],uid=1;
+const ZN={hand:'手札',bz:'バトルゾーン',mana:'マナ',grave:'墓地',shield:'シールド',deck:'山札',hyper:'超次元',gr:'超GR'};
+const mk=n=>({id:uid++,n,t:false,f:0,u:[]});
+function shuffleA(a){for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
+function build(d){const z={deck:[],hand:[],mana:[],bz:[],shield:[],grave:[],hyper:[],gr:[]};
+ if(!d){for(let i=0;i<40;i++)z.deck.push(mk(''));return z}
+ for(const [n,c] of Object.entries(d.main))for(let i=0;i<c;i++)z.deck.push(mk(n));
+ for(const [n,c] of Object.entries(d.hyper))for(let i=0;i<c;i++)z.hyper.push(mk(n));
+ for(const [n,c] of Object.entries(d.gr))for(let i=0;i<c;i++)z.gr.push(mk(n));
+ shuffleA(z.deck);shuffleA(z.gr);return z}
+const log=m=>{G.log.unshift((G.turn?G.turn+'T ':'')+m);if(G.log.length>200)G.log.pop()};
+function snap(){hist.push(JSON.stringify(G));if(hist.length>60)hist.shift()}
+function save(){LS.set('dm_game',{G,uid})}
+function drawN(p,k){const z=G[p];let c=0;for(let i=0;i<k;i++){const x=z.deck.shift();if(!x){log((p==='me'?'自分':'相手')+'の山札が切れた');break}z.hand.push(x);c++}return c}
+$('start').onclick=()=>{
+ const md=decks[+$('myDeck').value],oi=+$('opDeck').value,od=oi<0?null:decks[oi];
+ G={me:build(md),op:build(od),turn:0,who:'',first:$('first').value,log:[],opName:od?od.name:'ダミー'};hist=[];
+ for(const p of ['me','op']){const z=G[p];for(let i=0;i<5;i++){const s=z.deck.shift();if(s)z.shield.push(s)}drawN(p,5)}
+ log('対戦開始：'+md.name+'（'+(G.first==='me'?'先攻':'後攻')+'）');
+ G.turn=1;if(G.first==='me'){G.who='me';log('自分のターン（先攻はドローなし）')}else{botTurn(true);G.turn=1;myTurnStart(false)}
+ save();render()};
+function botTurn(firstTurn){
+ const z=G.op;G.who='op';for(const c of [...z.mana,...z.bz])c.t=false;
+ if(!firstTurn)drawN('op',1);
+ if(z.hand.length){const i=Math.floor(Math.random()*z.hand.length);const c=z.hand.splice(i,1)[0];c.t=multi(c);z.mana.push(c)}
+ log('相手のターン：'+(firstTurn?'':'1枚引いて')+'マナチャージ（手札'+z.hand.length+'・マナ'+z.mana.length+'）');
+}
+function myTurnStart(doDraw){G.who='me';for(const c of [...G.me.mana,...G.me.bz])c.t=false;if(doDraw){drawN('me',1)}log('自分のターン開始：アンタップ'+(doDraw?'・1枚引く':''))}
+$('endTurn').onclick=()=>{if(!G)return;snap();botTurn(false);G.turn++;myTurnStart(true);save();render();toast('相手：ドロー・マナチャージ → 自分のターン')};
+$('draw').onclick=()=>{if(!G)return;snap();drawN('me',1);log('1枚引いた');save();render()};
+$('undo').onclick=()=>{if(!hist.length)return toast('これ以上戻せません');G=JSON.parse(hist.pop());save();render()};
+$('untapAll').onclick=()=>{if(!G)return;snap();for(const c of [...G.me.mana,...G.me.bz])c.t=false;save();render()};
+$('shuffle').onclick=()=>{if(!G)return;snap();shuffleA(G.me.deck);log('山札をシャッフル');save();render()};
+$('quit').onclick=()=>confirmBox('対戦をやめて準備画面に戻りますか？',()=>{G=null;LS.set('dm_game',null);render()});
+const multi=c=>civs(face(c.n,c.f)[1]).length>1;
+
+function find(p,id){const z=G[p];for(const k in z){const i=z[k].findIndex(c=>c.id===id);if(i>=0)return{zone:k,i,c:z[k][i]};}
+ for(const c of z.bz){const i=c.u.findIndex(x=>x.id===id);if(i>=0)return{zone:'under',i,c:c.u[i],top:c}}return null}
+function dest(c,to){if(to!=='bz'&&isHyper(c.n))return'hyper';if(to!=='bz'&&isGR(c.n))return'gr';return to}
+function put(p,c,to,pos){const t=dest(c,to);c.t=false;if(t!=='bz'){c.f=0}
+ if(to==='mana'&&t==='mana')c.t=multi(c);
+ const arr=G[p][t];if(pos==='top'||(t==='deck'&&pos!=='bottom'))arr.unshift(c);else if(t==='gr')arr.push(c);else arr.push(c);return t}
+function move(p,id,to,pos){const r=find(p,id);if(!r)return;
+ if(r.zone==='under')r.top.u.splice(r.i,1);else G[p][r.zone].splice(r.i,1);
+ const c=r.c,under=c.u;c.u=[];
+ const t=put(p,c,to,pos);
+ if(to==='bz'){c.u=under}else for(const x of under){put(p,x,to,pos)}
+ log(lab(c)+'：'+(r.zone==='under'?'下のカード':ZN[r.zone])+'→'+ZN[t]+(pos==='bottom'?'の下':pos==='top'&&t==='deck'?'の上':'')+(under.length&&to!=='bz'?'（下の'+under.length+'枚も）':''))}
+const lab=c=>c.n?c.n.split(' / ')[0]:'カード';
+
+/* カード操作 */
+function cardSheet(p,id){const r=find(p,id);if(!r)return;const c=r.c,nm=c.n,two=(BY[nm]?.[1].length||1)>1;
+ const z=r.zone,A=[];
+ const go=(to,pos,l)=>A.push([l||ZN[to]+(pos==='bottom'?'の下':'')+'へ',()=>{snap();move(p,id,to,pos)}]);
+ if(p==='me'){
+  if(z==='hand'){go('bz',null,'バトルゾーンへ（召喚・使用）');go('mana',null,'マナチャージ');go('grave',null,'捨てる（墓地へ）');go('shield',null,'シールドへ');go('deck','top','山札の上へ');go('deck','bottom','山札の下へ');go('hyper',null,'超次元へ');A.push(['クリーチャーの上に重ねる（進化）',()=>pick(p,id,'evo')]);A.push(['クリーチャーの下に置く',()=>pick(p,id,'under')])}
+  else if(z==='bz'){A.push([c.t?'アンタップ':'タップ',()=>{snap();c.t=!c.t}]);go('grave',null,'破壊（墓地へ）');go('hand',null,'手札へ');go('mana',null,'マナへ');go('shield',null,'シールドへ');go('deck','top','山札の上へ');go('deck','bottom','山札の下へ');go('hyper',null,'超次元へ');A.push(['別のクリーチャーの下に置く',()=>pick(p,id,'under')]);
+   if(c.u.length)A.push(['一番上だけ墓地へ（下は残す）',()=>{snap();const r2=find(p,id);G.me.bz.splice(r2.i,1);const u=c.u;c.u=[];const nt=u.pop();if(nt){nt.u=u;nt.t=c.t;G.me.bz.splice(r2.i,0,nt)}put(p,c,'grave');log(lab(c)+'：一番上だけ離れた')}])}
+  else if(z==='mana'){A.push([c.t?'アンタップ':'タップ',()=>{snap();c.t=!c.t}]);go('hand',null,'手札へ回収');go('grave',null,'墓地へ');go('bz',null,'バトルゾーンへ出す')}
+  else if(z==='grave'||z==='hyper'||z==='gr'||z==='shield'||z==='deck'||z==='under'){go('bz',null,'バトルゾーンへ出す');go('hand',null,'手札へ');go('mana',null,'マナへ');if(z!=='grave')go('grave',null,'墓地へ');if(z!=='shield')go('shield',null,'シールドへ');go('deck','top','山札の上へ');go('deck','bottom','山札の下へ');if(z==='bz'||z==='under')go('hyper')}
+  if(two&&(z==='bz'||z==='hyper'))A.push(['裏返す（面を切り替え）',()=>{snap();c.f=(c.f+1)%BY[nm][1].length;log(lab(c)+'を裏返した')}]);
+ }else{
+  if(z==='hand'){go('grave',null,'捨てさせる');go('deck','bottom','山札の下へ')}
+  if(z==='bz'){A.push([c.t?'アンタップ':'タップ',()=>{snap();c.t=!c.t}]);go('grave',null,'破壊');go('hand',null,'手札へ戻す');go('mana',null,'マナへ送る')}
+  if(z==='grave'){go('deck','bottom','山札の下へ')}
+ }
+ if(nm)A.push(['画像を設定',()=>{imgFor=nm;$('imgIn').click()},1]);
+ const f=face(nm,c.f);
+ sheet('<h3>'+esc(nm||'（名前のないカード）')+'</h3><p class="mini" style="margin:0">'+(p==='me'?'自分':'相手')+'の'+(z==='under'?'クリーチャーの下':ZN[z])+(c.u.length?'・下に'+c.u.length+'枚':'')+(two?'・今は'+(c.f+1)+'面':'')+'</p>'+(nm?'<div class="tx">'+esc(cardText(nm))+'</div>':'')+
+  (c.u.length?'<p class="lbl">下のカード</p><div class="cards" id="unders">'+c.u.map(x=>cardHTML(x,p)).join('')+'</div>':'')+
+  '<div class="acts">'+A.map((a,i)=>'<button data-a="'+i+'">'+esc(a[0])+'</button>').join('')+'<button data-a="x">閉じる</button></div>');
+ document.querySelectorAll('[data-a]').forEach(b=>b.onclick=()=>{if(b.dataset.a==='x')return closeSheet();const a=A[+b.dataset.a];if(a[2]){a[1]();return}closeSheet();a[1]();save();render()});
+ if($('unders'))$('unders').onclick=e=>{const b=e.target.closest('[data-id]');if(b){closeSheet();cardSheet(p,+b.dataset.id)}};
+}
+function pick(p,id,mode){const list=G[p].bz.filter(c=>c.id!==id);if(!list.length){toast('バトルゾーンにクリーチャーがありません');return}
+ sheet('<h3>'+(mode==='evo'?'どのクリーチャーの上に重ねますか？':'どのクリーチャーの下に置きますか？')+'</h3><div class="cards" id="pk">'+list.map(c=>cardHTML(c,p)).join('')+'</div><div class="row" style="margin-top:10px"><button id="pkNo">やめる</button></div>');
+ $('pkNo').onclick=closeSheet;
+ $('pk').onclick=e=>{const b=e.target.closest('[data-id]');if(!b)return;snap();const tg=G[p].bz.find(c=>c.id===+b.dataset.id);const r=find(p,id);
+  if(r.zone==='under')r.top.u.splice(r.i,1);else G[p][r.zone].splice(r.i,1);const c=r.c;
+  if(mode==='evo'){const i=G[p].bz.indexOf(tg);c.u=[...tg.u,tg];tg.u=[];c.t=tg.t;G[p].bz.splice(i,1,c);log(lab(c)+'を'+lab(tg)+'の上に重ねた')}
+  else{tg.u.push(c);c.t=false;log(lab(c)+'を'+lab(tg)+'の下に置いた')}
+  closeSheet();save();render()}}
+function zoneSheet(p,z,title){const arr=G[p][z];
+ sheet('<h3>'+esc(title)+'（'+arr.length+'枚）</h3>'+(z==='deck'&&p==='me'?'<div class="row" style="margin:6px 0"><button id="zTop">上から1枚墓地へ</button><button id="zTopM">上から1枚マナへ</button><button id="zSh">シャッフル</button></div><p class="mini">並びは上から順です。</p>':'')+
+  (z==='shield'&&p==='me'?'<p class="mini">シールドを押すと中身を見て動かせます（ブレイク＝手札へ）。</p>':'')+
+  '<div class="cards" id="zl">'+arr.map(c=>cardHTML(c,p,z==='shield'&&p==='me'?false:true)).join('')+'</div><div class="row" style="margin-top:10px"><button id="zNo">閉じる</button></div>');
+ $('zNo').onclick=closeSheet;
+ if($('zTop'))$('zTop').onclick=()=>{const c=G.me.deck[0];if(!c)return;snap();move('me',c.id,'grave');closeSheet();save();render()};
+ if($('zTopM'))$('zTopM').onclick=()=>{const c=G.me.deck[0];if(!c)return;snap();move('me',c.id,'mana');closeSheet();save();render()};
+ if($('zSh'))$('zSh').onclick=()=>{snap();shuffleA(G.me.deck);log('山札をシャッフル');closeSheet();save();render()};
+ $('zl').onclick=e=>{const b=e.target.closest('[data-id]');if(b){closeSheet();cardSheet(p,+b.dataset.id)}}}
+function cardHTML(c,p,open=true){const nm=c.n;if(!nm||!open)return '<button class="card back" data-id="'+c.id+'" aria-label="裏向きのカード"></button>';
+ const f=face(nm,c.f),im=img(nm);
+ return '<button class="card'+(c.t?' tap':'')+(im&&c.f===0?'':' nb')+'" data-id="'+c.id+'" style="--cc:'+col(f[1])+'" aria-label="'+esc(nm)+'">'+(im&&c.f===0?'<img src="'+im+'" alt="">':'<span class="co">'+esc(f[2])+'</span><span class="lab"><span class="nm">'+esc(lab({n:(c.f&&nm.includes(' / ')?nm.split(' / ')[c.f]||nm:nm)}))+'</span>'+(f[3]!==''?'<span class="pw">'+esc(f[3])+'</span>':'')+'</span>')+(c.u.length?'<span class="st">+'+c.u.length+'</span>':'')+'</button>'}
+
+function render(){
+ const playing=!!G;$('setup').classList.toggle('hidden',playing);$('game').classList.toggle('hidden',!playing);$('bar').classList.toggle('hidden',!playing||$('vPlay').classList.contains('hidden'));
+ if(!G)return;const m=G.me,o=G.op;
+ $('turnInfo').textContent=G.turn+'ターン目・'+(G.who==='me'?'自分の番':'相手の番')+'・相手：'+G.opName;
+ $('oHandN').textContent=o.hand.length;$('oDeckN').textContent=o.deck.length;$('oManaN').textContent=o.mana.length;$('oGraveN').textContent=o.grave.length;
+ $('oSh').innerHTML=o.shield.map(c=>'<button class="pip" data-sid="'+c.id+'" aria-label="相手のシールド"></button>').join('')||'<span class="mini">なし</span>';
+ $('oBz').innerHTML=o.bz.map(c=>cardHTML(c,'op')).join('');
+ $('bz').innerHTML=m.bz.map(c=>cardHTML(c,'me')).join('')||'<span class="mini" style="padding:18px 6px">なし</span>';
+ $('bzN').textContent=m.bz.length+'体';
+ $('deckN').textContent=m.deck.length;$('shN').textContent=m.shield.length;$('graveN').textContent=m.grave.length;$('hyperN').textContent=m.hyper.length;$('grN').textContent=m.gr.length;
+ $('mana').innerHTML=m.mana.map(c=>cardHTML(c,'me')).join('')||'<span class="mini" style="padding:14px 6px">なし</span>';
+ const un=m.mana.filter(c=>!c.t),cv={};for(const c of m.mana)for(const v of civs(face(c.n,0)[1]))cv[v]=1;
+ $('manaInfo').textContent='使える '+un.length+' / '+m.mana.length+'　文明 '+Object.keys(cv).map(k=>({l:'光',w:'水',d:'闇',f:'火',n:'自然'}[k])).join('');
+ $('hand').innerHTML=m.hand.map(c=>cardHTML(c,'me')).join('')||'<span class="mini" style="padding:18px 6px">なし</span>';
+ $('handN').textContent=m.hand.length+'枚';
+ $('log').innerHTML=G.log.slice(0,40).map(x=>'<p>'+esc(x)+'</p>').join('');
+}
+for(const [el,p] of [['bz','me'],['mana','me'],['hand','me'],['oBz','op']])$(el).onclick=e=>{const b=e.target.closest('[data-id]');if(b)cardSheet(p,+b.dataset.id)};
+$('oSh').onclick=e=>{const b=e.target.closest('[data-sid]');if(!b)return;const c=G.op.shield.find(x=>x.id===+b.dataset.sid);snap();move('op',c.id,'hand');
+ const st=c.n&&/S・トリガー|Ｓ・トリガー/.test(cardText(c.n));log('相手のシールドをブレイク'+(c.n?'：'+lab(c)+(st?'（S・トリガー持ち。ボットは使わない）':''):''));save();render();toast(c.n?'ブレイク：'+lab(c)+(st?'（S・トリガー持ち）':''):'シールドをブレイク')};
+$('oHand').onclick=()=>{const z=G.op.hand;sheet('<h3>相手の手札（'+z.length+'枚）</h3><div class="row" style="margin:6px 0"><button id="rd">ランダムに1枚捨てさせる</button><button id="rdAll">すべて捨てさせる</button></div><div class="cards" id="oh">'+z.map(c=>cardHTML(c,'op')).join('')+'</div><div class="row" style="margin-top:10px"><button id="ohNo">閉じる</button></div>');
+ $('ohNo').onclick=closeSheet;
+ $('rd').onclick=()=>{if(!z.length)return;snap();const c=z[Math.floor(Math.random()*z.length)];move('op',c.id,'grave');closeSheet();save();render()};
+ $('rdAll').onclick=()=>{if(!z.length)return;snap();for(const c of [...z])move('op',c.id,'grave');closeSheet();save();render()};
+ $('oh').onclick=e=>{const b=e.target.closest('[data-id]');if(b){closeSheet();cardSheet('op',+b.dataset.id)}}};
+$('oDeckC').onclick=()=>sheet('<h3>相手の山札（'+G.op.deck.length+'枚）</h3><div class="row" style="margin-top:8px"><button id="om">上から1枚墓地へ</button><button id="omNo">閉じる</button></div>')||($('om').onclick=()=>{const c=G.op.deck[0];if(!c)return toast('相手の山札はありません');snap();move('op',c.id,'grave');save();render();closeSheet()},$('omNo').onclick=closeSheet);
+$('oGrave').onclick=()=>zoneSheet('op','grave','相手の墓地');
+$('cDeck').onclick=()=>zoneSheet('me','deck','自分の山札');
+$('cSh').onclick=()=>zoneSheet('me','shield','自分のシールド');
+$('cGrave').onclick=()=>zoneSheet('me','grave','自分の墓地');
+$('cHyper').onclick=()=>zoneSheet('me','hyper','自分の超次元ゾーン');
+$('cGr').onclick=()=>zoneSheet('me','gr','自分の超GR');
+
+/* タブ */
+function tab(t){$('tDeck').setAttribute('aria-pressed',t==='deck');$('tPlay').setAttribute('aria-pressed',t==='play');$('vDeck').classList.toggle('hidden',t!=='deck');$('vPlay').classList.toggle('hidden',t!=='play');render()}
+$('tDeck').onclick=()=>tab('deck');$('tPlay').onclick=()=>tab('play');
+
+/* 起動 */
+renderDeckSel();
+/* カードデータ: the user chooses the file once; it is kept in this browser's IndexedDB. */
+const CardStore=(()=>{let p=null;const db=()=>p||(p=new Promise((ok,ng)=>{const r=indexedDB.open('dm-cards',1);r.onupgradeneeded=()=>r.result.createObjectStore('kv');r.onsuccess=()=>ok(r.result);r.onerror=()=>ng(r.error)}));
+ const run=(mode,fn)=>db().then(d=>new Promise((ok,ng)=>{const t=d.transaction('kv',mode);const q=fn(t.objectStore('kv'));t.oncomplete=()=>ok(q&&q.result);t.onerror=()=>ng(t.error)}));
+ return{get:()=>run('readonly',s=>s.get('cards')).catch(()=>null),put:d=>run('readwrite',s=>s.put(d,'cards')),del:()=>run('readwrite',s=>s.delete('cards'))}})();
+const validData=d=>Array.isArray(d)&&d.length>0&&d.every(c=>Array.isArray(c)&&typeof c[0]==='string'&&Array.isArray(c[1]));
+let started=false;
+function useData(d){DB=d;BY={};for(const c of d){c.k=norm(c[0]);BY[c[0]]=c}
+ $('loadMsg').textContent='カード '+d.length+'枚を読み込みました。名前を入力してください。';
+ $('dataMsg').textContent='カード '+d.length+'枚のデータを使っています（このブラウザに保存済み）。入れ替えるときは、別のファイルを選んでください。';
+ $('dataDel').classList.remove('hidden');renderDeck();
+ if(!started){started=true;const sv=LS.get('dm_game',null);if(sv&&sv.G){G=sv.G;uid=sv.uid||9999;}}render()}
+CardStore.get().then(d=>{if(validData(d))useData(d);else $('loadMsg').textContent='上の「カードデータ」で cards.json を選ぶと、検索できるようになります。'});
+$('dataIn').onchange=async()=>{const f=$('dataIn').files[0];if(!f)return;$('dataMsg').textContent='読み込んでいます…';
+ try{const d=JSON.parse(await f.text());if(!validData(d))throw new Error('format');await CardStore.put(d);useData(d);toast('カードデータを読み込みました')}
+ catch(e){$('dataMsg').textContent='このファイルはカードデータとして読み込めませんでした。cards.json を選んでください。';toast('読み込めませんでした')}
+ $('dataIn').value=''};
+$('dataDel').onclick=()=>confirmBox('このブラウザに保存したカードデータを消しますか？（デッキは消えません）',()=>CardStore.del().then(()=>location.reload()));
+renderDeck();
+}
+</script>
+</body>
+</html>

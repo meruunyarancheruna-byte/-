@@ -6,3 +6,6 @@
 *.gif
 # ...except the app icons.
 !icons/*.png
+# Card databases with official card text: each user loads their own copy in the browser.
+cards.json
+**/cards.json

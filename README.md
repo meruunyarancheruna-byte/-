@@ -57,6 +57,12 @@ Open `index.html` in a browser (Chrome or Edge recommended). No build step or se
 - The toolbar is one row; swipe it sideways to reach the other buttons.
 - The phone needs to open the page from a web address, so the files must be hosted somewhere (for example GitHub Pages).
 
+## デュエマ一人回し (dm/)
+
+- A Duel Masters solo-practice page by a friend, ported with permission (the デュエマ一人回し button in the toolbar). Deck building with card search and a text format (`枚数 カード名`, with `[超次元]` and `[超GR]` sections), and a match against a simple bot.
+- The card database (`cards.json`, official card names and text) is **not** in this repository. Each user chooses the file once under カードデータ; it is kept in that browser (IndexedDB). `.gitignore` keeps `cards.json` out of the repository.
+- Changes from the original: the card data loader, a card back drawn with CSS instead of an image, and links to the card table.
+
 ## Installing as an app
 
 - The page is an installable web app (PWA). On Android Chrome, press アプリにする in the toolbar when it appears, or use the browser menu (アプリをインストール / ホーム画面に追加). On iPhone Safari, use the share button → ホーム画面に追加.
