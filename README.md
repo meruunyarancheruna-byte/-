@@ -14,7 +14,7 @@ Open `index.html` in a browser (Chrome or Edge recommended). No build step or se
 - **Deleting cards**: from a card's menu, このカードを削除 deletes that card, and 「…」のカードをすべて削除 empties its zone (for a pile, use the pile's menu). 元に戻す brings them back. Images of deleted cards are removed from the browser's storage once nothing refers to them (they are kept while you can still undo).
 - **Changing the layout** keeps the cards: each card moves to the zone with the same name on the same side, or to that side's deck.
 - **Board editor**: add, move, resize, rename and recolor zones. Three zone types:
-  - Slot: holds a card, with cards stacked underneath (5 per side in the default layouts). The default layout (500 x 650, the same on PCs and phones) has, per side, 山札, 墓地, EXデッキ (face down), 手札 and 場1-5, plus two EXモンスターゾーン slots in the middle used by both players. 盤面編集 → 初期レイアウトに戻す switches to it
+  - Slot: holds a card, with cards stacked underneath (5 per side in the default layouts). The default layout (500 x 650, the same on PCs and phones) has, per side, 山札, 墓地, EXデッキ (face down, beside メイン1), 手札 and メイン1-5, plus two EXモンスターゾーン slots in the middle used by both players. 盤面編集 → 初期レイアウトに戻す switches to it
   - Pile: a stack showing only its top card (deck, discard and so on)
   - Spread: cards laid out side by side (hand and so on)
 - **Duel Masters decks**: in the import dialog, デュエマのデッキ adds a deck made on the デュエマ一人回し page, or a text list (`枚数 カード名`, with `[超次元]` / `[超GR]`), to your side or the opponent's: the main deck to 山札, the rest to 超次元 / 超GR. Cards show their name with the civilisation colour, and their text in the details panel, when the card data has been loaded on the デュエマ一人回し page; card images set on that page are used too.
@@ -24,6 +24,7 @@ Open `index.html` in a browser (Chrome or Edge recommended). No build step or se
 - **Tokens**: right-click an empty zone to place a card with no image, labelled with a name you type.
 - **Board size**: in 盤面編集, set the width and height, or use 真ん中を広げる (taller, with the new room between the two sides: your zones move down) and 右を広げる. New zones are placed in the middle. The whole board is always scaled to fit the screen, so a bigger board shows smaller cards.
 - **Layout presets**: in 盤面編集, choose 遊戯王風, 遊戯王＋シールド・マナ (the 遊戯王 field plus シールド and マナ zones) or デュエマ, and apply it to 両方 (both sides), 自分側だけ or 相手側だけ. Applying one side keeps the other side's zones and cards, and resizes the board to fit.
+- **外部ゾーン**: a zone with the 役割 外部ゾーン, or with 引いたカードの行き先 set to なし, is never drawn from (EXデッキ, 超次元 and 超GR are set up this way). Its menu still shuffles and shows the cards.
 - **Duel Masters helpers** (zones with a 役割 / role): tap a card in a マナ zone to turn it (マナを捻る) and tap again to untap; マナチャージ in a card's menu; ブレイク（手札へ） for cards in a シールド zone; 「…」をすべてアンタップ, and 自分側をすべてアンタップ from an empty spot; on a deck, ゲーム開始 (shuffle, 5 shields, draw 5) and ターン開始 (untap your side, draw 1). In a spread, turned cards get the extra room they need.
 - **Zone owner (所属)**: 自分, 相手 or 両方. A 両方 zone is used by both players: it is never hidden as a secret zone, keeps its name on the other player's screen, a card drawn from it goes to the drawer's hand, and 相手側に反転コピー keeps it as it is.
 - Mirror your side of the board to create the opponent's side.

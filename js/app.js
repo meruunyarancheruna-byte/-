@@ -182,7 +182,7 @@ function mirrorOf(zones) {
     map[z.id] = c.id;
     return c;
   });
-  copies.forEach(c => { c.drawTo = c.drawTo ? (map[c.drawTo] || null) : null; });
+  copies.forEach(c => { c.drawTo = c.drawTo === NO_DRAW ? NO_DRAW : c.drawTo ? (map[c.drawTo] || null) : null; });
   return copies;
 }
 
@@ -191,29 +191,29 @@ function defaultZones() {
   const z = (p) => makeZone(Object.assign({ w: 60, h: 100 }, p));
   const deck = side => ({ type: 'pile', color: '#2f5a4a', side });
   const grave = side => ({ type: 'pile', face: 'up', color: '#5a3a2f', side });
-  const extra = side => ({ type: 'pile', face: 'down', color: '#3a4f5a', side });
+  const extra = side => ({ type: 'pile', face: 'down', role: 'outside', drawTo: NO_DRAW, color: '#3a4f5a', side });
   const hand = side => ({ type: 'spread', color: '#4a3b6b', side });
-  // this side
-  const myHand = z(Object.assign(hand(0), { name: '手札', x: 120, y: 490, w: 270 }));
+  // this side: EXデッキ beside the メイン row, the hand below
+  const myHand = z(Object.assign(hand(0), { name: '手札', x: 10, y: 490, w: 410 }));
   const zones = [
     myHand,
     z(Object.assign(deck(0), { name: '山札', x: 430, y: 490, drawTo: myHand.id })),
     z(Object.assign(grave(0), { name: '墓地', x: 430, y: 380 })),
-    z(Object.assign(extra(0), { name: 'EXデッキ', x: 10, y: 480 })),
+    z(Object.assign(extra(0), { name: 'EXデッキ', x: 10, y: 380 })),
   ];
-  for (let i = 0; i < 5; i++) zones.push(z({ type: 'slot', name: '場' + (i + 1), x: 80 + i * 70, y: 380 }));
+  for (let i = 0; i < 5; i++) zones.push(z({ type: 'slot', name: 'メイン' + (i + 1), x: 80 + i * 70, y: 380 }));
   // used by both players
   zones.push(z({ type: 'slot', name: 'EXモンスターゾーン', x: 150, y: 270, side: BOTH }));
   zones.push(z({ type: 'slot', name: 'EXモンスターゾーン', x: 290, y: 270, side: BOTH }));
   // the other side
-  const oppHand = z(Object.assign(hand(1), { name: '手札（相手）', x: 100, y: 40, w: 270 }));
+  const oppHand = z(Object.assign(hand(1), { name: '手札（相手）', x: 80, y: 40, w: 410 }));
   zones.push(
     oppHand,
     z(Object.assign(deck(1), { name: '山札（相手）', x: 10, y: 40, drawTo: oppHand.id })),
     z(Object.assign(grave(1), { name: '墓地（相手）', x: 10, y: 160 })),
-    z(Object.assign(extra(1), { name: 'EXデッキ（相手）', x: 430, y: 40 })),
+    z(Object.assign(extra(1), { name: 'EXデッキ（相手）', x: 430, y: 160 })),
   );
-  for (let i = 0; i < 5; i++) zones.push(z({ type: 'slot', name: `場${5 - i}（相手）`, x: 80 + i * 70, y: 160, side: 1 }));
+  for (let i = 0; i < 5; i++) zones.push(z({ type: 'slot', name: `メイン${5 - i}（相手）`, x: 80 + i * 70, y: 160, side: 1 }));
   return zones;
 }
 
@@ -228,8 +228,8 @@ function dmHalf() {
     z({ type: 'pile', name: '墓地', face: 'up', x: 360, y: 115, color: '#5a3a2f' }),
     z({ type: 'pile', name: '山札', face: 'down', x: 430, y: 115, color: '#2f5a4a', drawTo: hand.id }),
     z({ type: 'spread', name: 'マナ', role: 'mana', face: 'up', secret: false, x: 10, y: 220, w: 340, color: '#3a5a3a' }),
-    z({ type: 'pile', name: '超次元', face: 'up', x: 360, y: 220, color: '#5a3a5a' }),
-    z({ type: 'pile', name: '超GR', face: 'down', x: 430, y: 220, color: '#3a3a5a' }),
+    z({ type: 'pile', name: '超次元', face: 'up', role: 'outside', drawTo: NO_DRAW, x: 360, y: 220, color: '#5a3a5a' }),
+    z({ type: 'pile', name: '超GR', face: 'down', role: 'outside', drawTo: NO_DRAW, x: 430, y: 220, color: '#3a3a5a' }),
     hand,
   ];
 }
@@ -242,7 +242,7 @@ function oppositeHalf(zones, W, H) {
     ids[z.id] = c.id;
     return c;
   });
-  out.forEach(c => { c.drawTo = c.drawTo ? ids[c.drawTo] || null : null; });
+  out.forEach(c => { c.drawTo = c.drawTo === NO_DRAW ? NO_DRAW : c.drawTo ? ids[c.drawTo] || null : null; });
   return out;
 }
 
@@ -260,13 +260,13 @@ const PRESETS = {
     const z = (p) => makeZone(Object.assign({ w: 60, h: 100, side: 0 }, p));
     const hand = z({ type: 'spread', name: '手札', x: 10, y: 320, w: 480, color: '#4a3b6b' });
     const mine = [hand];
-    for (let i = 0; i < 5; i++) mine.push(z({ type: 'slot', name: '場' + (i + 1), x: 80 + i * 70, y: 5 }));
+    for (let i = 0; i < 5; i++) mine.push(z({ type: 'slot', name: 'メイン' + (i + 1), x: 80 + i * 70, y: 5 }));
     mine.push(
+      z({ type: 'pile', name: 'EXデッキ', face: 'down', role: 'outside', drawTo: NO_DRAW, x: 10, y: 5, color: '#3a4f5a' }),
       z({ type: 'pile', name: '墓地', face: 'up', x: 430, y: 5, color: '#5a3a2f' }),
       z({ type: 'spread', name: 'シールド', role: 'shield', face: 'down', secret: false, x: 10, y: 110, w: 410, color: '#3b4a6b' }),
       z({ type: 'pile', name: '山札', face: 'down', x: 430, y: 110, color: '#2f5a4a', drawTo: hand.id }),
-      z({ type: 'spread', name: 'マナ', role: 'mana', face: 'up', secret: false, x: 10, y: 215, w: 410, color: '#3a5a3a' }),
-      z({ type: 'pile', name: 'EXデッキ', face: 'down', x: 430, y: 215, color: '#3a4f5a' }),
+      z({ type: 'spread', name: 'マナ', role: 'mana', face: 'up', secret: false, x: 10, y: 215, w: 480, color: '#3a5a3a' }),
     );
     const shared = [150, 290].map(x => z({ type: 'slot', name: 'EXモンスターゾーン', x, y: 0, side: BOTH }));
     return { W: 500, opp: { h: 425, zones: oppositeHalf(mine, 500, 425) }, mid: { h: 100, zones: shared }, mine: { h: 425, zones: mine } };
@@ -338,7 +338,12 @@ function shuffle(zid) {
   }
 }
 
+// NO_DRAW: a pile whose cards are not drawn (EXデッキ, 超次元, 超GR); so are 外部ゾーン piles.
+const NO_DRAW = 'none';
+const isOutside = z => z.role === 'outside' || z.drawTo === NO_DRAW;
+
 function drawTarget(z) {
+  if (isOutside(z)) return null;
   const side = z.side === BOTH ? viewSide() || 0 : z.side;
   if (z.side !== BOTH && z.drawTo && zoneById(z.drawTo)) return zoneById(z.drawTo);
   return S.zones.find(o => o.type === 'spread' && o.side === side) || null;
@@ -724,13 +729,13 @@ function renderZoneForm() {
   f.append(field('置いたときの向き', face));
 
   if (z.type === 'pile') {
-    const opts = [['', '自動（同じ側の横並び）']].concat(S.zones.filter(o => o.id !== z.id).map(o => [o.id, o.name]));
+    const opts = [['', '自動（同じ側の横並び）'], [NO_DRAW, 'なし（引かない）']].concat(S.zones.filter(o => o.id !== z.id).map(o => [o.id, o.name]));
     const dt = selectEl(opts, z.drawTo || '');
     dt.onchange = () => update(o => { o.drawTo = dt.value || null; });
     f.append(field('引いたカードの行き先', dt));
   }
 
-  const role = selectEl([['', 'なし'], ['mana', 'マナ（タップで捻る）'], ['shield', 'シールド（ブレイクできる）'], ['battle', 'バトルゾーン']], z.role || '');
+  const role = selectEl([['', 'なし'], ['mana', 'マナ（タップで捻る）'], ['shield', 'シールド（ブレイクできる）'], ['battle', 'バトルゾーン'], ['outside', '外部ゾーン（引かない）']], z.role || '');
   role.onchange = () => update(o => { if (role.value) o.role = role.value; else delete o.role; });
   f.append(field('役割', role));
 
@@ -1263,14 +1268,16 @@ function replaceZones(zones, bw, bh) {
   act('レイアウト変更', () => {
     const fallback = side => {
       const s2 = side === BOTH ? 0 : side;
-      return zones.find(z => z.side === s2 && z.type === 'pile' && z.face === 'down') ||
+      return zones.find(z => z.side === s2 && z.type === 'pile' && z.face === 'down' && !isOutside(z)) ||
+        zones.find(z => z.side === s2 && z.type === 'pile' && z.face === 'down') ||
         zones.find(z => z.side === s2) || zones[0];
     };
     const piles = {};
     for (const old of S.zones) {
       const ids = S.piles[old.id] || [];
       if (!ids.length) continue;
-      const same = (a, b) => a === b || (a === 'EXゾーン' && b === 'EXモンスターゾーン');   // renamed
+      // Renamed zones: EXゾーン → EXモンスターゾーン, 場1 → メイン1 (and the （相手） ones).
+      const same = (a, b) => a === b || (a === 'EXゾーン' && b === 'EXモンスターゾーン') || a.replace(/^場(\d)/, 'メイン$1') === b;
       const to = zones.find(z => z.id === old.id) || zones.find(z => z.side === old.side && same(old.name, z.name)) ||
         zones.find(z => same(old.name, z.name)) || fallback(old.side);
       if (!to) { ids.forEach(id => delete S.cards[id]); continue; }

@@ -203,7 +203,7 @@ const Slicer = (() => {
     if (value && [...sel.options].some(o => o.value === value)) sel.value = value;
     else {
       const side = App.mySide();
-      const pile = App.zones().find(z => z.type === 'pile' && z.side === side && z.face === 'down') ||
+      const pile = App.zones().find(z => z.type === 'pile' && z.side === side && z.face === 'down' && !isOutside(z)) ||
         App.zones().find(z => z.type === 'pile' && z.side === side);
       if (pile) sel.value = pile.id;
     }
@@ -384,7 +384,7 @@ const Slicer = (() => {
   function dmZone(side, part) {
     const zs = App.zones().filter(z => z.side === side);
     const deck = zs.find(z => z.type === 'pile' && z.name.replace(/（相手）$/, '') === '山札') ||
-      zs.find(z => z.type === 'pile' && z.face === 'down' && z.drawTo) || zs.find(z => z.type === 'pile');
+      zs.find(z => z.type === 'pile' && z.face === 'down' && !isOutside(z)) || zs.find(z => z.type === 'pile');
     if (part === 'hyper') return zs.find(z => z.name.replace(/（相手）$/, '') === '超次元') || deck;
     if (part === 'gr') return zs.find(z => z.name.replace(/（相手）$/, '') === '超GR') || deck;
     return deck;
