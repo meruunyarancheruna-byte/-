@@ -358,6 +358,7 @@ function moveCard(cid, toZid, index) {
 
 function shuffle(zid) {
   const a = pileOf(zid);
+  a.forEach(id => { delete S.cards[id].peek; });   // a card shown from this pile is unknown again
   for (let i = a.length - 1; i > 0; i--) {
     const j = Math.floor(Math.random() * (i + 1));
     [a[i], a[j]] = [a[j], a[i]];
@@ -442,13 +443,41 @@ function redo() {
 }
 
 // Effects that do not change the board (activation flash). Recorded, but not undoable.
+// A face-down card activated from a pile (the deck, for example) is shown to everyone.
 function effect(label, cid) {
+  const loc = locate(cid), z = loc && zoneById(loc.zid), c = S.cards[cid];
+  if (z && z.type === 'pile' && c && !c.faceUp && !c.peek) {
+    act(`公開: ${cardName(c)}（${z.name}）`, () => { S.cards[cid].peek = true; });
+  }
   if (rec) recordFrame({ label, state: clone(S), fx: cid });
   flash(cid);
 }
 
+// Shows a card shown from a pile big on screen for a moment. On another screen the card's
+// face may arrive a little after the effect, so it tries again shortly.
+function showFromPile(cid, tries = 4) {
+  const st = curState(), c = st.cards[cid], z = c && locateIn(st, cid);
+  if (!c || !z || z.type !== 'pile' || c.faceUp) return;
+  if (!c.peek || !canSee(c, z) || (c.img && !IMG[c.img] && !c.name)) {
+    if (tries > 0) setTimeout(() => showFromPile(cid, tries - 1), 400);
+    return;
+  }
+  const v = $('#revealView');
+  const card = v.querySelector('.rv-card');
+  card.textContent = '';
+  card.style.backgroundImage = IMG[c.img] ? `url(${IMG[c.img]})` : '';
+  card.classList.toggle('rv-token', !IMG[c.img]);
+  if (!IMG[c.img]) card.textContent = cardName(c);
+  v.querySelector('.rv-cap').textContent = `公開：${cardName(c)}（${zn(z)}）`;
+  v.hidden = false;
+  clearTimeout(showFromPile.t);
+  showFromPile.t = setTimeout(() => { v.hidden = true; }, 2500);
+}
+$('#revealView').addEventListener('click', () => { $('#revealView').hidden = true; });
+
 // remote: the effect came from another screen, so do not send it on again.
 function flash(cid, remote) {
+  showFromPile(cid);
   const el = board.querySelector(`.card[data-card="${cid}"]`);
   if (!el) { if (!remote) hook('fx', cid); return; }
   el.classList.remove('fx');
