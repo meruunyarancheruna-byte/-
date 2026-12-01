@@ -21,10 +21,15 @@ const IMG = {};          // image id -> data URL
 let mode = 'play';
 let selZone = null;
 let undoStack = [];
-let rec = null;          // { frames: [{label, state}] } while recording
+let redoStack = [];
+let rec = null;          // { frames: [{label, state, fx?, banner?, dur?}] } while recording
 let lastReplay = null;   // frames of the last recording
 let replay = null;       // { frames, i, timer } while replaying
 let scale = 1;
+let previewCid = null;
+let skipAnim = false;    // skip the move animation for the next render (after a drag)
+let speed = 1;
+const STEP_MS = 700;     // base time per replay step
 
 // ---------- state helpers ----------
 const zoneById = id => S.zones.find(z => z.id === id);
@@ -102,14 +107,26 @@ function drawTarget(z) {
 function pushUndo() {
   undoStack.push(JSON.stringify(S));
   if (undoStack.length > 200) undoStack.shift();
+  redoStack = [];
 }
 
 function afterChange(label) {
-  if (rec) rec.frames.push({ label, state: clone(S) });
+  if (rec) recordFrame({ label, state: clone(S) });
   save();
   render();
   renderSide();
   refreshPileView();
+}
+
+function recordFrame(f) {
+  rec.frames.push(f);
+  updateRecButton();
+}
+
+function updateRecButton() {
+  const b = $('#btnRec');
+  b.textContent = rec ? `記録終了（${rec.frames.length - 1}操作）` : '記録開始';
+  b.classList.toggle('rec', !!rec);
 }
 
 function act(label, fn) {
@@ -122,10 +139,49 @@ function undo() {
   if (replay) return;
   const s = undoStack.pop();
   if (!s) return toast('これ以上は戻せません');
+  redoStack.push(JSON.stringify(S));
   S = JSON.parse(s);
   if (selZone && !zoneById(selZone)) selZone = null;
   afterChange('元に戻す');
 }
+
+function redo() {
+  if (replay) return;
+  const s = redoStack.pop();
+  if (!s) return toast('やり直せる操作がありません');
+  undoStack.push(JSON.stringify(S));
+  S = JSON.parse(s);
+  if (selZone && !zoneById(selZone)) selZone = null;
+  afterChange('やり直す');
+}
+
+// Effects that do not change the board (activation flash). Recorded, but not undoable.
+function effect(label, cid) {
+  if (rec) recordFrame({ label, state: clone(S), fx: cid });
+  flash(cid);
+}
+
+function flash(cid) {
+  const el = board.querySelector(`.card[data-card="${cid}"]`);
+  if (!el) return;
+  el.classList.remove('fx');
+  void el.offsetWidth;
+  el.classList.add('fx');
+  setTimeout(() => el.classList.remove('fx'), 900);
+}
+
+function showBanner(text) {
+  const b = $('#banner');
+  b.textContent = text;
+  b.hidden = false;
+  b.classList.remove('show');
+  void b.offsetWidth;
+  b.classList.add('show');
+  clearTimeout(showBanner.t);
+  showBanner.t = setTimeout(() => { b.hidden = true; }, 1400 / speed);
+}
+
+const cardName = c => c.name || (c.token ? 'トークン' : 'カード');
 
 function save() {
   if (!Store.saveState(S)) toast('保存に失敗しました（容量不足の可能性があります）');
@@ -167,12 +223,25 @@ function cardEl(c, x, y, z, n) {
   el.dataset.zone = z.id;
   place(el, x, y, CW, CH);
   if (c.faceUp && IMG[c.img]) el.style.backgroundImage = `url(${IMG[c.img]})`;
-  else el.classList.add('back');
+  else if (c.faceUp) {
+    el.classList.add('token');
+    const t = div('tname');
+    t.textContent = cardName(c);
+    el.append(t);
+  } else el.classList.add('back');
   if (c.rot) el.classList.add('rot');
   if (z.type === 'pile' && n > 1) el.classList.add('stack');
+  if (c.hl) el.classList.add('hl');
+  if (c.neg) el.append(div('neg'));
+  if (c.target) el.append(div('target'));
   if (c.counter) {
     const b = div('counter');
     b.textContent = c.counter;
+    el.append(b);
+  }
+  if (c.chain) {
+    const b = div('chain');
+    b.textContent = c.chain;
     el.append(b);
   }
   return el;
@@ -180,6 +249,13 @@ function cardEl(c, x, y, z, n) {
 
 function render() {
   const st = replay ? replay.frames[replay.i].state : S;
+  const prev = {};
+  if (!skipAnim) {
+    board.querySelectorAll('.card').forEach(el => {
+      prev[el.dataset.card] = [parseFloat(el.style.left), parseFloat(el.style.top)];
+    });
+  }
+  skipAnim = false;
   board.textContent = '';
   board.classList.toggle('editing', mode === 'edit');
   const labels = [];
@@ -205,6 +281,16 @@ function render() {
     place(l, z.x + 2, z.y + 2);
     board.append(l);
   }
+  const dur = replay ? Math.min(450, STEP_MS * 0.6 / speed) : 220;
+  board.querySelectorAll('.card').forEach(el => {
+    const p = prev[el.dataset.card];
+    if (!p || !el.animate) return;
+    const dx = p[0] - parseFloat(el.style.left), dy = p[1] - parseFloat(el.style.top);
+    if (Math.abs(dx) < 1 && Math.abs(dy) < 1) return;
+    el.style.zIndex = 50;
+    el.animate([{ translate: `${dx}px ${dy}px` }, { translate: '0 0' }], { duration: dur, easing: 'ease-out' })
+      .finished.then(() => { el.style.zIndex = ''; }, () => {});
+  });
 }
 
 function fit() {
@@ -238,21 +324,55 @@ function zoneAt(p) {
 function renderSide() {
   $('#playPanel').hidden = mode !== 'play';
   $('#editPanel').hidden = mode !== 'edit';
+  $('#historyPanel').hidden = !replay;
+  $('#playPanel .help').hidden = !!replay;
   if (mode === 'edit') renderZoneForm();
+  renderPreview();
+  if (replay) renderHistory();
 }
 
 function showPreview(cid) {
+  previewCid = cid;
+  renderPreview();
+}
+
+function renderPreview() {
+  const st = replay ? replay.frames[replay.i].state : S;
   const pv = $('#preview');
-  const c = S.cards[cid];
+  const info = $('#cardInfo');
+  const c = previewCid && st.cards[previewCid];
   pv.textContent = '';
-  if (c && IMG[c.img]) {
+  if (!c) {
+    pv.classList.add('empty');
+    pv.textContent = 'カードをクリックすると拡大表示します';
+    info.hidden = true;
+    return;
+  }
+  pv.classList.remove('empty');
+  if (IMG[c.img]) {
     const im = document.createElement('img');
     im.src = IMG[c.img];
-    im.alt = 'カード';
+    im.alt = cardName(c);
     pv.append(im);
-    pv.classList.remove('empty');
+  } else {
+    const t = div('pvtoken');
+    t.textContent = cardName(c);
+    pv.append(t);
   }
+  info.hidden = false;
+  const name = $('#ciName'), memo = $('#ciMemo');
+  if (document.activeElement !== name) name.value = c.name || '';
+  if (document.activeElement !== memo) memo.value = c.memo || '';
+  name.disabled = memo.disabled = !!replay;
 }
+
+function editCardInfo(key, value) {
+  const c = previewCid && S.cards[previewCid];
+  if (!c || replay || (c[key] || '') === value) return;
+  act('カード情報', () => { S.cards[previewCid][key] = value; });
+}
+$('#ciName').addEventListener('change', e => editCardInfo('name', e.target.value.trim()));
+$('#ciMemo').addEventListener('change', e => editCardInfo('memo', e.target.value));
 
 function field(label, input) {
   const l = document.createElement('label');
@@ -348,7 +468,7 @@ function renderZoneForm() {
 }
 
 // ---------- menu ----------
-let menuOpenedAt = 0;
+let longPressAt = 0;
 
 function openMenu(items, x, y) {
   const m = $('#menu');
@@ -372,7 +492,6 @@ function openMenu(items, x, y) {
   const r = m.getBoundingClientRect();
   m.style.left = clamp(x, 4, window.innerWidth - r.width - 4) + 'px';
   m.style.top = clamp(y, 4, window.innerHeight - r.height - 4) + 'px';
-  menuOpenedAt = Date.now();
 }
 
 function closeMenu() { $('#menu').hidden = true; }
@@ -381,10 +500,10 @@ function moveItems(cid, fromZid) {
   const items = [{ header: '移動' }];
   for (const z of S.zones) {
     if (z.type === 'pile') {
-      items.push({ label: `${z.name}の上へ`, fn: () => act('移動', () => moveCard(cid, z.id)) });
-      items.push({ label: `${z.name}の下へ`, fn: () => act('移動', () => moveCard(cid, z.id, 0)) });
+      items.push({ label: `${z.name}の上へ`, fn: () => act(moveLabel(cid, z), () => moveCard(cid, z.id)) });
+      items.push({ label: `${z.name}の下へ`, fn: () => act(moveLabel(cid, z) + '（下）', () => moveCard(cid, z.id, 0)) });
     } else if (z.id !== fromZid) {
-      items.push({ label: `${z.name}へ`, fn: () => act('移動', () => moveCard(cid, z.id)) });
+      items.push({ label: `${z.name}へ`, fn: () => act(moveLabel(cid, z), () => moveCard(cid, z.id)) });
     }
   }
   return items;
@@ -409,15 +528,23 @@ function cardMenu(cid, x, y) {
   if (!loc) return;
   const z = zoneById(loc.zid);
   const c = S.cards[cid];
-  const upd = (label, fn) => act(label, () => fn(S.cards[cid]));
+  const nm = cardName(c);
+  const upd = (label, fn) => act(`${label}: ${nm}`, () => fn(S.cards[cid]));
   const items = [
-    { header: z.name },
+    { header: `${nm}（${z.name}）` },
+    { label: '発動', fn: () => effect(`発動: ${nm}`, cid) },
+    { label: c.chain ? `チェーンから外す（${c.chain}）` : `チェーンに積む（${nextChain()}）`, fn: () => upd('チェーン', o => { o.chain = o.chain ? 0 : nextChain(); }) },
+    { label: c.target ? '対象を外す' : '対象にする', fn: () => upd('対象', o => { o.target = !o.target; }) },
+    { label: c.hl ? 'ハイライトを外す' : 'ハイライト', fn: () => upd('ハイライト', o => { o.hl = !o.hl; }) },
+    { label: c.neg ? '無効マークを外す' : '無効マーク', fn: () => upd('無効', o => { o.neg = !o.neg; }) },
+    { sep: true },
     { label: c.faceUp ? '裏向きにする' : '表向きにする', fn: () => upd('表裏', o => { o.faceUp = !o.faceUp; }) },
     { label: c.rot ? '縦向きにする' : '横向きにする', fn: () => upd('縦横', o => { o.rot = !o.rot; }) },
     { label: `カウンター +1（${c.counter || 0}）`, fn: () => upd('カウンター', o => { o.counter = (o.counter || 0) + 1; }) },
     { label: 'カウンター −1', fn: () => upd('カウンター', o => { o.counter = Math.max(0, (o.counter || 0) - 1); }) },
-    { label: '拡大表示', fn: () => showPreview(cid) },
+    { label: '詳細・名前とメモ', fn: () => { showPreview(cid); $('#ciName').focus(); } },
   ];
+  if (hasMarks()) items.push({ label: 'すべてのマークを外す', fn: clearMarks });
   if (z.type === 'pile' && loc.i === pileOf(z.id).length - 1) items.push({ sep: true }, ...pileItems(z));
   items.push(...moveItems(cid, z.id));
   items.push({ sep: true }, {
@@ -427,18 +554,44 @@ function cardMenu(cid, x, y) {
   openMenu(items, x, y);
 }
 
+function nextChain() {
+  return Object.values(S.cards).reduce((m, c) => Math.max(m, c.chain || 0), 0) + 1;
+}
+
+const hasMarks = () => Object.values(S.cards).some(c => c.chain || c.target || c.hl || c.neg);
+
+function clearMarks() {
+  act('マークをすべて外す', () => {
+    for (const c of Object.values(S.cards)) { c.chain = 0; c.target = false; c.hl = false; c.neg = false; }
+  });
+}
+
+function addToken(zid) {
+  const name = prompt('トークン（画像なしのカード）の名前', 'トークン');
+  if (name == null) return;
+  act(`トークン: ${name.trim() || 'トークン'}`, () => {
+    const c = { id: uid('c'), img: null, name: name.trim(), token: true, faceUp: true, rot: false, counter: 0, home: null };
+    S.cards[c.id] = c;
+    pileOf(zid).push(c.id);
+  });
+}
+
 function drawFrom(zid) {
   const z = zoneById(zid);
   const arr = pileOf(zid);
   const t = drawTarget(z);
   if (!arr.length || !t) return;
-  act('引く', () => moveCard(arr[arr.length - 1], t.id));
+  act(`引く: ${z.name} → ${t.name}`, () => moveCard(arr[arr.length - 1], t.id));
 }
 
 function openContext(cid, zid, x, y) {
   if (cid) return cardMenu(cid, x, y);
   const z = zid && zoneById(zid);
-  if (z && z.type === 'pile') openMenu(pileItems(z), x, y);
+  const items = z && z.type === 'pile' ? pileItems(z) : [];
+  if (z) items.push({ sep: true }, { label: `トークンを置く（${z.name}）`, fn: () => addToken(z.id) });
+  if (hasMarks()) items.push({ sep: true }, { label: 'すべてのマークを外す', fn: clearMarks });
+  if (items.length && items[0].sep) items.shift();
+  if (items.length) openMenu(items, x, y);
 }
 
 // ---------- pile view ----------
@@ -462,6 +615,7 @@ function refreshPileView() {
     const c = S.cards[cid];
     const el = div('pvcard' + (c.faceUp ? '' : ' down'));
     if (IMG[c.img]) el.style.backgroundImage = `url(${IMG[c.img]})`;
+    else el.textContent = cardName(c);
     el.onclick = e => cardMenu(cid, e.clientX, e.clientY);
     g.append(el);
   }
@@ -491,7 +645,7 @@ board.addEventListener('pointerdown', e => {
   };
   const gg = g;
   g.timer = setTimeout(() => {
-    if (g === gg && !gg.moved) { gg.long = true; openContext(gg.cid, gg.zid, gg.sx, gg.sy); }
+    if (g === gg && !gg.moved) { gg.long = true; longPressAt = Date.now(); openContext(gg.cid, gg.zid, gg.sx, gg.sy); }
   }, 500);
 });
 
@@ -523,10 +677,17 @@ window.addEventListener('pointercancel', () => {
   g = null;
 });
 
+// During a replay, clicking a card only shows its details.
+board.addEventListener('click', e => {
+  if (!replay) return;
+  const cEl = e.target.closest('.card');
+  if (cEl) showPreview(cEl.dataset.card);
+});
+
 board.addEventListener('contextmenu', e => {
   e.preventDefault();
   if (replay || mode === 'edit') return;
-  if (Date.now() - menuOpenedAt < 700) return;
+  if (Date.now() - longPressAt < 700) return;  // the long press already opened the menu
   const cEl = e.target.closest('.card');
   const p = boardPt(e.clientX, e.clientY);
   openContext(cEl ? cEl.dataset.card : null, cEl ? cEl.dataset.zone : (zoneAt(p) || {}).id, e.clientX, e.clientY);
@@ -573,16 +734,22 @@ function endDrag(e) {
   const z = zoneAt(p);
   const cid = g.cid;
   const loc = locate(cid);
+  skipAnim = true;
   if (!z || !loc) { render(); return; }
   if (z.type === 'spread') {
     const rest = pileOf(z.id).filter(id => id !== cid);
     const idx = cardSlots(z, rest).filter(s => s.x + CW / 2 < p.x).length;
     if (loc.zid === z.id && idx === loc.i) { render(); return; }
-    act('移動', () => moveCard(cid, z.id, idx));
+    act(moveLabel(cid, z), () => moveCard(cid, z.id, idx));
   } else {
     if (loc.zid === z.id) { render(); return; }
-    act('移動', () => moveCard(cid, z.id));
+    act(moveLabel(cid, z), () => moveCard(cid, z.id));
   }
+}
+
+function moveLabel(cid, z) {
+  const c = S.cards[cid];
+  return `${c.faceUp || z.face === 'up' ? cardName(c) : '裏向きのカード'} → ${z.name}`;
 }
 
 // ---------- layout editing ----------
@@ -711,10 +878,14 @@ function setMode(m) {
 $('#modePlay').onclick = () => setMode('play');
 $('#modeEdit').onclick = () => { if (!replay) setMode('edit'); };
 $('#btnUndo').onclick = undo;
+$('#btnRedo').onclick = redo;
 
 $('#btnReset').onclick = () => {
-  if (!confirm('すべてのカードを取り込んだときの場所に戻し、裏向きの山をシャッフルします。よろしいですか？')) return;
+  if (!confirm('すべてのカードを取り込んだときの場所に戻し、裏向きの山をシャッフルします。トークンとマークは消えます。よろしいですか？')) return;
   act('初期位置に戻す', () => {
+    for (const cid of Object.keys(S.cards)) {
+      if (S.cards[cid].token) { const l = locate(cid); if (l) S.piles[l.zid].splice(l.i, 1); delete S.cards[cid]; }
+    }
     const order = Object.keys(S.cards);
     const target = {};
     for (const cid of order) {
@@ -727,66 +898,90 @@ $('#btnReset').onclick = () => {
       c.rot = false;
       c.counter = 0;
       c.faceUp = true;
+      c.chain = 0; c.target = false; c.hl = false; c.neg = false;
       moveCard(cid, target[cid]);
     }
     S.zones.filter(z => z.type === 'pile' && z.face === 'down').forEach(z => shuffle(z.id));
   });
 };
 
+// ---------- record / replay ----------
 $('#btnRec').onclick = () => {
-  const b = $('#btnRec');
+  if (replay) return;
   if (!rec) {
+    if (lastReplay && lastReplay.length > 1 && !confirm('記録を始めると、今あるリプレイは上書きされます。よろしいですか？')) return;
     rec = { frames: [{ label: '記録開始', state: clone(S) }] };
-    b.textContent = '記録終了';
-    b.classList.add('rec');
   } else {
     lastReplay = rec.frames;
     rec = null;
-    b.textContent = '記録開始';
-    b.classList.remove('rec');
     const ok = Store.saveReplay(lastReplay);
     toast(`${lastReplay.length - 1}件の操作を記録しました` + (ok ? '' : '（保存は容量不足で失敗）'));
   }
+  updateRecButton();
+  $('#btnBanner').hidden = !rec;
+};
+
+$('#btnBanner').onclick = () => {
+  if (!rec) return;
+  const t = prompt('リプレイで大きく表示する文字', 'ターン終了');
+  if (!t) return;
+  recordFrame({ label: `テキスト: ${t}`, state: clone(S), banner: t, dur: 1500 });
+  showBanner(t);
 };
 
 $('#btnReplay').onclick = () => {
   if (rec) return toast('記録中はリプレイできません');
   if (!lastReplay || lastReplay.length < 2) return toast('記録されたリプレイがありません');
   setMode('play');
+  closePileView();
   replay = { frames: lastReplay, i: 0, timer: null };
   $('#replayBar').hidden = false;
-  updateReplay();
+  gotoFrame(0);
 };
+
+function gotoFrame(i) {
+  replay.i = clamp(i, 0, replay.frames.length - 1);
+  updateReplay();
+  const f = replay.frames[replay.i];
+  if (f.fx) flash(f.fx);
+  if (f.banner) showBanner(f.banner);
+}
 
 function updateReplay() {
   const f = replay.frames[replay.i];
   $('#rpInfo').textContent = `${replay.i} / ${replay.frames.length - 1}　${f.label}`;
-  $('#rpPlay').textContent = replay.timer ? '停止' : '再生';
+  $('#rpPlay').textContent = replay.timer ? '一時停止' : '再生';
   fit();
   render();
+  renderSide();
 }
 
 function stopReplayTimer() {
-  if (replay && replay.timer) { clearInterval(replay.timer); replay.timer = null; }
+  if (replay && replay.timer) { clearTimeout(replay.timer); replay.timer = null; }
 }
 
-$('#replayBar').addEventListener('click', e => {
-  const k = e.target.dataset.rp;
-  if (!k || !replay) return;
+function scheduleNext() {
+  const f = replay.frames[replay.i];
+  replay.timer = setTimeout(() => {
+    if (!replay) return;
+    if (replay.i >= replay.frames.length - 1) { replay.timer = null; updateReplay(); return; }
+    gotoFrame(replay.i + 1);
+    if (replay.i >= replay.frames.length - 1) { replay.timer = null; updateReplay(); return; }
+    scheduleNext();
+  }, (f.dur || STEP_MS) / speed);
+}
+
+function replayCmd(k) {
+  if (!replay) return;
   const last = replay.frames.length - 1;
-  if (k === 'first') { stopReplayTimer(); replay.i = 0; }
-  if (k === 'prev') { stopReplayTimer(); replay.i = Math.max(0, replay.i - 1); }
-  if (k === 'next') { stopReplayTimer(); replay.i = Math.min(last, replay.i + 1); }
+  if (k === 'first') { stopReplayTimer(); gotoFrame(0); }
+  if (k === 'prev') { stopReplayTimer(); gotoFrame(replay.i - 1); }
+  if (k === 'next') { stopReplayTimer(); gotoFrame(replay.i + 1); }
   if (k === 'play') {
-    if (replay.timer) stopReplayTimer();
-    else {
-      if (replay.i >= last) replay.i = 0;
-      replay.timer = setInterval(() => {
-        if (replay.i >= last) { stopReplayTimer(); updateReplay(); return; }
-        replay.i++;
-        updateReplay();
-      }, 800);
-    }
+    if (replay.timer) { stopReplayTimer(); updateReplay(); return; }
+    if (replay.i >= last) gotoFrame(0);
+    scheduleNext();
+    updateReplay();
   }
   if (k === 'here' || k === 'close') {
     stopReplayTimer();
@@ -799,9 +994,71 @@ $('#replayBar').addEventListener('click', e => {
       return;
     }
     render();
-    return;
+    renderSide();
   }
+}
+
+$('#replayBar').addEventListener('click', e => {
+  const k = e.target.dataset.rp;
+  if (k) replayCmd(k);
+});
+$('#rpSpeed').addEventListener('change', e => { speed = +e.target.value || 1; });
+
+// history list and replay editing
+function renderHistory() {
+  const ul = $('#historyList');
+  ul.textContent = '';
+  replay.frames.forEach((f, i) => {
+    const li = document.createElement('li');
+    li.textContent = `${i}. ${f.label}` + (f.dur && !f.banner ? `（${f.dur / 1000}秒）` : '');
+    if (i === replay.i) li.className = 'cur';
+    li.onclick = () => { stopReplayTimer(); gotoFrame(i); };
+    ul.append(li);
+  });
+  const cur = ul.querySelector('.cur');
+  if (cur) cur.scrollIntoView({ block: 'nearest' });
+  const f = replay.frames[replay.i];
+  $('#hMerge').disabled = replay.i < 2 || !!f.dur || !!replay.frames[replay.i - 1].dur;
+  $('#hDelete').disabled = !f.dur;
+}
+
+function editReplay(fn) {
+  stopReplayTimer();
+  fn(replay.frames);
+  lastReplay = replay.frames;
+  if (!Store.saveReplay(lastReplay)) toast('リプレイの保存に失敗しました（容量不足の可能性があります）');
   updateReplay();
+}
+
+$('#hWait').onclick = () => editReplay(fr => {
+  const dur = +$('#hWaitLen').value || 1000;
+  fr.splice(replay.i + 1, 0, { label: '待機', state: clone(fr[replay.i].state), dur });
+  replay.i++;
+});
+
+$('#hText').onclick = () => {
+  const t = prompt('リプレイで大きく表示する文字', 'ターン終了');
+  if (!t) return;
+  editReplay(fr => {
+    fr.splice(replay.i + 1, 0, { label: `テキスト: ${t}`, state: clone(fr[replay.i].state), banner: t, dur: 1500 });
+    replay.i++;
+  });
+};
+
+$('#hMerge').onclick = () => editReplay(fr => {
+  const i = replay.i;
+  if (i < 2) return;
+  const a = fr[i - 1], b = fr[i];
+  b.label = `${a.label} ＋ ${b.label}`;
+  b.fx = b.fx || a.fx;
+  fr.splice(i - 1, 1);
+  replay.i = i - 1;
+});
+
+$('#hDelete').onclick = () => editReplay(fr => {
+  if (!fr[replay.i].dur) return;
+  fr.splice(replay.i, 1);
+  replay.i = Math.min(replay.i, fr.length - 1);
 });
 
 // data dialog
@@ -831,6 +1088,8 @@ $('#dataClear').onclick = async () => {
   lastReplay = null;
   Store.saveReplay(null);
   undoStack = [];
+  redoStack = [];
+  previewCid = null;
   S = newState();
   selZone = null;
   afterChange('すべて削除');
@@ -844,11 +1103,16 @@ document.addEventListener('pointerdown', e => {
 }, true);
 
 document.addEventListener('keydown', e => {
-  if ((e.ctrlKey || e.metaKey) && e.key === 'z' && !/INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName)) {
-    e.preventDefault();
-    undo();
-  }
   if (e.key === 'Escape') closeMenu();
+  if (/INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName)) return;
+  const k = e.key.toLowerCase();
+  if ((e.ctrlKey || e.metaKey) && (k === 'y' || (k === 'z' && e.shiftKey))) { e.preventDefault(); redo(); return; }
+  if ((e.ctrlKey || e.metaKey) && k === 'z') { e.preventDefault(); undo(); return; }
+  if (replay && !e.ctrlKey && !e.metaKey && !e.altKey) {
+    if (e.key === ' ') { e.preventDefault(); replayCmd('play'); }
+    if (e.key === 'ArrowLeft') { e.preventDefault(); replayCmd('prev'); }
+    if (e.key === 'ArrowRight') { e.preventDefault(); replayCmd('next'); }
+  }
 });
 
 window.addEventListener('resize', fit);
@@ -866,21 +1130,25 @@ function toast(msg) {
 const App = {
   zones: () => S.zones,
   toast,
-  async addCards(zid, urls) {
+  // items: [{ url, copies }]; returns the number of cards added
+  async addCards(zid, items) {
     const z = zoneById(zid);
-    if (!z || !urls.length) return;
-    const imgIds = urls.map(() => uid('i'));
-    for (let k = 0; k < urls.length; k++) {
-      IMG[imgIds[k]] = urls[k];
-      await Store.putImage(imgIds[k], urls[k]);
+    if (!z || !items.length) return 0;
+    const ids = [];
+    for (const it of items) {
+      const im = uid('i');
+      IMG[im] = it.url;
+      await Store.putImage(im, it.url);
+      for (let k = 0; k < (it.copies || 1); k++) ids.push(im);
     }
     act('カード追加', () => {
-      for (const im of imgIds) {
+      for (const im of ids) {
         const c = { id: uid('c'), img: im, faceUp: z.face !== 'down', rot: false, counter: 0, home: zid };
         S.cards[c.id] = c;
         pileOf(zid).push(c.id);
       }
     });
+    return ids.length;
   },
 };
 

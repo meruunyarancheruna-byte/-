@@ -15,6 +15,7 @@ const Slicer = (() => {
   let img = null;
   let ds = 1;                 // display scale (canvas px per image px)
   const manual = new Map();   // "r,c" -> true (include) / false (exclude)
+  const copies = new Map();   // "r,c" -> number of copies (default 1)
   let blank = new Set();
   let drag = null;
 
@@ -90,9 +91,20 @@ const Slicer = (() => {
           ctx.stroke();
         } else {
           count++;
+          const n = copies.get(key(r, c)) || 1;
+          count += n - 1;
           ctx.strokeStyle = '#4fd1ff';
           ctx.lineWidth = 1;
           ctx.strokeRect(x + 0.5, y + 0.5, w - 1, h - 1);
+          if (n > 1) {
+            const fs = Math.max(12, Math.min(28, w / 3));
+            ctx.font = `bold ${fs}px sans-serif`;
+            ctx.fillStyle = 'rgba(0,0,0,0.7)';
+            ctx.fillRect(x + 2, y + 2, fs * 1.9, fs * 1.3);
+            ctx.fillStyle = '#ffd84f';
+            ctx.textBaseline = 'top';
+            ctx.fillText('×' + n, x + 5, y + 4);
+          }
         }
       }
     }
@@ -104,6 +116,7 @@ const Slicer = (() => {
 
   function changed() {
     manual.clear();
+    copies.clear();
     detectBlank();
     draw();
   }
@@ -132,7 +145,7 @@ const Slicer = (() => {
   cv.addEventListener('pointerdown', e => {
     if (!img) return;
     cv.setPointerCapture(e.pointerId);
-    drag = { p: imgPt(e), moved: false };
+    drag = { p: imgPt(e), moved: false, shift: e.shiftKey };
   });
 
   cv.addEventListener('pointermove', e => {
@@ -149,6 +162,7 @@ const Slicer = (() => {
     F.w.value = Math.round(x1 - x0);
     F.h.value = Math.round(y1 - y0);
     manual.clear();
+    copies.clear();
     draw();
   });
 
@@ -163,7 +177,10 @@ const Slicer = (() => {
         const R = cellRect(v, r, c);
         if (d.p.x >= R.x && d.p.x <= R.x + R.w && d.p.y >= R.y && d.p.y <= R.y + R.h) {
           const k = key(r, c);
-          manual.set(k, excluded(k));
+          if (d.shift || $('#slClick').value === 'copies') {
+            if (excluded(k)) manual.set(k, true);
+            else copies.set(k, (copies.get(k) || 1) % 3 + 1);
+          } else manual.set(k, excluded(k));
           draw();
           return;
         }
@@ -193,7 +210,7 @@ const Slicer = (() => {
   $('#slCut').addEventListener('click', async () => {
     if (!img) return App.toast('先に画像を選んでください');
     const v = vals();
-    const urls = [];
+    const items = [];
     for (let r = 0; r < v.rows; r++) {
       for (let c = 0; c < v.cols; c++) {
         if (excluded(key(r, c))) continue;
@@ -203,13 +220,13 @@ const Slicer = (() => {
         oc.width = Math.round(R.w);
         oc.height = Math.round(R.h);
         oc.getContext('2d').drawImage(img, R.x, R.y, R.w, R.h, 0, 0, oc.width, oc.height);
-        urls.push(oc.toDataURL('image/jpeg', 0.9));
+        items.push({ url: oc.toDataURL('image/jpeg', 0.9), copies: copies.get(key(r, c)) || 1 });
       }
     }
-    if (!urls.length) return App.toast('切り出すマスがありません');
+    if (!items.length) return App.toast('切り出すマスがありません');
     const name = target.selectedOptions[0] ? target.selectedOptions[0].textContent : '';
-    await App.addCards(target.value, urls);
-    App.toast(`${urls.length}枚を「${name}」に追加しました`);
+    const n = await App.addCards(target.value, items);
+    App.toast(`${n}枚を「${name}」に追加しました`);
   });
 
   function open() {

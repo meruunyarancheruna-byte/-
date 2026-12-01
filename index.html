@@ -14,7 +14,9 @@
   <div class="group">
     <button id="btnImport">画像から取り込み</button>
     <button id="btnUndo" title="Ctrl+Z">元に戻す</button>
+    <button id="btnRedo" title="Ctrl+Y / Ctrl+Shift+Z">やり直す</button>
     <button id="btnRec">記録開始</button>
+    <button id="btnBanner" hidden title="リプレイで大きく表示する文字を記録します">テキスト表示</button>
     <button id="btnReplay">リプレイ</button>
     <button id="btnReset">初期位置に戻す</button>
     <button id="btnData">データ</button>
@@ -26,12 +28,37 @@
   <aside id="side">
     <section id="playPanel">
       <div id="preview" class="preview empty">カードをクリックすると拡大表示します</div>
+      <div id="cardInfo" hidden>
+        <label class="field"><span>名前</span><input id="ciName" placeholder="カードの名前"></label>
+        <label class="field"><span>メモ</span><textarea id="ciMemo" rows="4" placeholder="効果やメモなど"></textarea></label>
+      </div>
       <ul class="help">
         <li>ドラッグでカードを移動</li>
-        <li>右クリック / 長押しでメニュー</li>
+        <li>右クリック / 長押しでメニュー（発動・対象・チェーンなど）</li>
         <li>ダブルクリックで表裏を切り替え</li>
         <li>山をクリックで山のメニュー</li>
+        <li>空いているゾーンを右クリックでトークンを置く</li>
       </ul>
+    </section>
+    <section id="historyPanel" hidden>
+      <h3>操作履歴</h3>
+      <ol id="historyList"></ol>
+      <div class="btnrow">
+        <button id="hWait">待機を挿入</button>
+        <select id="hWaitLen" aria-label="待機の長さ">
+          <option value="500">0.5秒</option>
+          <option value="1000" selected>1秒</option>
+          <option value="1500">1.5秒</option>
+        </select>
+      </div>
+      <div class="btnrow">
+        <button id="hText">テキストを挿入</button>
+        <button id="hMerge" title="前の操作と同時に動くようにします">前の操作とまとめる</button>
+      </div>
+      <div class="btnrow">
+        <button id="hDelete" class="danger">挿入した待機・テキストを削除</button>
+      </div>
+      <p class="note">選んでいる操作の後ろに挿入します。編集はすぐ保存されます。Space で再生/停止、← → で1手ずつ。</p>
     </section>
     <section id="editPanel" hidden>
       <div class="btnrow">
@@ -66,12 +93,19 @@
   <button data-rp="prev">◀</button>
   <button data-rp="play" id="rpPlay">再生</button>
   <button data-rp="next">▶</button>
+  <select id="rpSpeed" aria-label="再生速度">
+    <option value="0.5">0.5x</option>
+    <option value="1" selected>1x</option>
+    <option value="2">2x</option>
+    <option value="3">3x</option>
+  </select>
   <span id="rpInfo"></span>
   <button data-rp="here">ここから操作</button>
   <button data-rp="close">終了</button>
 </div>
 
 <div id="menu" hidden></div>
+<div id="banner" hidden></div>
 <div id="toast" hidden></div>
 
 <div id="slicer" class="overlay" hidden>
@@ -80,7 +114,15 @@
     <div class="slrow">
       <input id="slFile" type="file" accept="image/*">
     </div>
-    <p class="note">画像の上をドラッグして範囲を指定してください。マスをクリックすると、そのマスを除外 / 対象に戻せます。</p>
+    <p class="note">画像の上をドラッグして範囲を指定してください。マスをクリックしたときの動作は下で選べます（Shift+クリックでも枚数を増やせます）。</p>
+    <div class="slrow">
+      <label>マスをクリックしたとき
+        <select id="slClick">
+          <option value="toggle">除外 / 対象に戻す</option>
+          <option value="copies">枚数を増やす（1→2→3→1）</option>
+        </select>
+      </label>
+    </div>
     <div id="slCanvasWrap"><canvas id="slCanvas"></canvas></div>
     <div class="slgrid">
       <label>行 <input id="slRows" type="number" min="1" value="1"></label>
