@@ -191,7 +191,7 @@ function defaultZones() {
   const z = (p) => makeZone(Object.assign({ w: 60, h: 100 }, p));
   const deck = side => ({ type: 'pile', color: '#2f5a4a', side });
   const grave = side => ({ type: 'pile', face: 'up', color: '#5a3a2f', side });
-  const extra = side => ({ type: 'pile', face: 'keep', color: '#3a4f5a', side });
+  const extra = side => ({ type: 'pile', face: 'down', color: '#3a4f5a', side });
   const hand = side => ({ type: 'spread', color: '#4a3b6b', side });
   // this side
   const myHand = z(Object.assign(hand(0), { name: '手札', x: 120, y: 490, w: 270 }));
@@ -211,7 +211,7 @@ function defaultZones() {
     oppHand,
     z(Object.assign(deck(1), { name: '山札（相手）', x: 10, y: 40, drawTo: oppHand.id })),
     z(Object.assign(grave(1), { name: '墓地（相手）', x: 10, y: 160 })),
-    z(Object.assign(extra(1), { name: 'EX（相手）', x: 430, y: 40 })),
+    z(Object.assign(extra(1), { name: 'EXデッキ（相手）', x: 430, y: 40 })),
   );
   for (let i = 0; i < 5; i++) zones.push(z({ type: 'slot', name: `場${5 - i}（相手）`, x: 80 + i * 70, y: 160, side: 1 }));
   return zones;
