@@ -16,7 +16,8 @@
   let dist = 0;
   let pulling = false;
 
-  const ignored = t => t.closest('#board, .overlay, #menu, input, textarea, select, #historyList, #replayBar, #watchBar, #slCanvasWrap');
+  // Pulls on the board's empty parts count; on a zone or card they move cards instead.
+  const ignored = t => t.closest('#board .zone, #board .card, .overlay, #menu, input, textarea, select, #historyList, #replayBar, #watchBar, #slCanvasWrap');
 
   function show(d) {
     dist = d;
