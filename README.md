@@ -51,6 +51,7 @@ Open `index.html` in a browser (Chrome or Edge recommended). No build step or se
 
 - On a narrow screen (under 700px wide), the first launch uses a portrait board sized for phones. To switch later, open 盤面編集 and choose 初期レイアウト（スマホ） or 初期レイアウト（PC）. Switching the layout removes the cards on the board.
 - Drag with your finger to move a card, long-press for the menu, and double-tap to flip a card.
+- Pull down from the toolbar or the panel below the board to reload the page (it also works when the page is opened from the home screen). Pulls that start on the board move cards instead. While you are recording, or hosting a room, it asks first.
 - The toolbar is one row; swipe it sideways to reach the other buttons.
 - The phone needs to open the page from a web address, so the files must be hosted somewhere (for example GitHub Pages).
 

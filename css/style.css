@@ -545,3 +545,28 @@ body.guest #modePlay { border-radius: 6px; }
   border-radius: 0 0 10px 10px;
 }
 @media (max-width: 800px) { #slicer .btnrow.end { bottom: -24px; margin: 12px -12px -12px; padding-left: 12px; padding-right: 12px; } }
+
+/* pull down to reload (js/pull.js) */
+html, body { overscroll-behavior-y: none; }   /* the page handles the pull itself, so the browser's does not run as well */
+#ptr {
+  position: fixed;
+  top: 0;
+  left: 50%;
+  z-index: 4000;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 14px;
+  border-radius: 20px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  box-shadow: 0 4px 16px rgba(0,0,0,0.5);
+  color: var(--muted);
+  font-size: 13px;
+  pointer-events: none;
+  transition: opacity 0.15s;
+}
+#ptr .ptr-icon { font-size: 18px; color: var(--accent); display: inline-block; }
+#ptr.ready { color: var(--text); border-color: var(--accent); }
+#ptr.spinning .ptr-icon { animation: ptr-spin 0.7s linear infinite; }
+@keyframes ptr-spin { to { transform: rotate(360deg); } }

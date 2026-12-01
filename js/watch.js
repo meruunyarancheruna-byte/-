@@ -464,6 +464,7 @@ const Watch = (() => {
   return {
     onRender,
     side: () => (watch ? null : hostSide()),
+    hosting: () => !!host,
     fx: cid => {
       if (host) sendEvent({ t: 'fx', cid });
       else if (watch && watch.role === 'player') guestOp({ kind: 'fx', cid });
