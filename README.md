@@ -27,18 +27,20 @@ Open `index.html` in a browser (Chrome or Edge recommended). No build step or se
 
 ## Not supported
 
-- Playing together (both people moving cards) is not supported yet; only spectating is.
+- Game rules: the table does not check moves or turns.
 - Saved share URLs: a replay cannot be opened later from a link. Use the data export to pass a board and replay to someone else.
 - Card recognition and card databases: card names are typed by hand.
 
-## Spectating
+## Rooms: playing together and spectating
 
-- Press 観戦 → 観戦ルームを作る to get a 6-character code and a URL. Anyone who opens the URL, or enters the code under ほかの人の盤面を見る, sees your board live. They cannot change it.
-- Viewers see card moves, marks, the activation flash, captions, and your replay when you play one.
-- Face-up cards (including your hand) are visible to viewers. Images of face-down cards are not sent.
-- Viewers keep their own board saved and untouched while watching.
+- Press ルーム → ルームを作る to get a 6-character code and two URLs: one for your opponent and one for spectators. Others can also enter the code under ほかの人のルームに入る.
+- **Opponent**: one person can join as your opponent. Both of you move cards at the same time. The opponent sees the board upside down, so their own side is at the bottom. Undo and redo are shared: they undo the last action, whoever made it.
+- **Hidden hands**: during a match, cards in a secret zone are shown face down to everyone except the player on that side. By default the hands (spread zones) are secret; change this per zone in 盤面編集 (対戦中、持ち主以外には裏向きで見せる). The names, memos and images of cards a player cannot see are not sent to them.
+- **Spectators** see the room host's view live (the opponent's hand stays hidden) and cannot change anything. A second person who tries to join as the opponent joins as a spectator.
+- The room host's board is the real one: it is saved on the host's device, recordings made by the host include the opponent's actions, and the host keeps layout editing, reset and data import. The opponent's own saved board is set aside while they play and comes back when they leave.
 - The connection is made browser to browser with WebRTC through [PeerJS](https://peerjs.com/), loaded from cdn.jsdelivr.net. Only the connection setup goes through the free public PeerJS server, which has no uptime guarantee. Some networks (often mobile data) block direct connections; Wi-Fi works more reliably.
-- Spectating stops when the host closes the page or the phone locks its screen.
+- Everything stops when the host closes the page or the phone locks its screen.
+- This is not a secure game server: the room host's browser holds every card, so the host could look at the opponent's hidden cards with developer tools.
 
 ## Using it on a phone
 

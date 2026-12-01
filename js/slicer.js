@@ -132,7 +132,7 @@ const Slicer = (() => {
     }
     if ([...target.options].some(o => o.value === prev)) target.value = prev;
     else {
-      const pile = App.zones().find(z => z.type === 'pile' && z.side === 0);
+      const pile = App.zones().find(z => z.type === 'pile' && z.side === App.mySide());
       if (pile) target.value = pile.id;
     }
   }

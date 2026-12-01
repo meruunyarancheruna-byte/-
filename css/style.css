@@ -508,5 +508,18 @@ body.watching .toolbar { display: none; }
   background: var(--panel2);
   border-radius: 8px;
 }
-#wUrl { width: 100%; font-size: 12px; }
+#wUrlPlay, #wUrlWatch { width: 100%; font-size: 12px; }
 #wJoinCode { flex: 1; min-width: 0; text-transform: lowercase; }
+
+/* the opponent in a room: the room host owns the board, so these are not available */
+body.guest #modeEdit, body.guest #btnReset, body.guest #btnData, body.guest #btnWatch,
+body.guest #btnRec, body.guest #btnReplay, body.guest #btnBanner { display: none; }
+body.guest #watchBar { background: #2c2a4a; border-top-color: #8a7bff; }
+.pvcard.back {
+  background-image:
+    repeating-linear-gradient(45deg, rgba(255,255,255,0.08) 0 4px, transparent 4px 8px),
+    linear-gradient(135deg, #3a2f6b, #1f3d6b) !important;
+  border: 2px solid #c9b46b;
+}
+.pvcard.back.down::after { content: none; }
+body.guest #modePlay { border-radius: 6px; }

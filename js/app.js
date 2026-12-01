@@ -27,7 +27,10 @@ let redoStack = [];
 let rec = null;          // { frames: [{label, state, fx?, banner?, dur?}] } while recording
 let lastReplay = null;   // frames of the last recording
 let replay = null;       // { frames, i, timer } while replaying
-let watch = null;        // { code, state, status } while watching someone else's board (js/watch.js)
+// While connected to someone else's room (js/watch.js):
+//   { role: 'watch', code, state, side }  spectating: their board is in watch.state
+//   { role: 'player', code, side: 1, ... } playing: the shared board is in S
+let watch = null;
 let scale = 1;
 let previewCid = null;
 let skipAnim = false;    // skip the move animation for the next render (after a drag)
@@ -38,8 +41,113 @@ const STEP_MS = 700;     // base time per replay step
 const zoneById = id => S.zones.find(z => z.id === id);
 const EMPTY_STATE = { zones: [], cards: {}, piles: {} };
 // The state on screen: the watched board, the replay frame, or our own board.
-const curState = () => (watch ? watch.state || EMPTY_STATE : replay ? replay.frames[replay.i].state : S);
-const hook = (name, ...args) => { if (typeof Watch !== 'undefined') Watch[name](...args); };
+const spectating = () => !!(watch && watch.role !== 'player');
+const isGuest = () => !!(watch && watch.role === 'player');
+const curState = () => (spectating() ? watch.state || EMPTY_STATE : replay ? replay.frames[replay.i].state : S);
+const hook = (name, ...args) => (typeof Watch !== 'undefined' ? Watch[name](...args) : undefined);
+
+// ---------- two players ----------
+// A secret zone (a hand by default) shows its cards only to the player whose side it is on.
+const isSecret = z => (z.secret != null ? !!z.secret : z.type === 'spread');
+
+// The side this screen plays during a match (0 = room host, 1 = the other player),
+// or null when one person plays both sides.
+function viewSide() {
+  if (watch) return watch.side != null ? watch.side : null;
+  return hook('side') ?? null;
+}
+
+// Drawn face down on this screen: face-down cards, and the other player's secret zones.
+function hiddenHere(c, z) {
+  if (!c.faceUp) return true;
+  const side = viewSide();
+  return side != null && z.side !== side && isSecret(z);
+}
+
+// May this screen look at the card's face (large preview, pile view)?
+function canSee(c, z) {
+  const side = viewSide();
+  if (spectating()) return !hiddenHere(c, z);
+  if (side == null) return true;
+  return z.side === side || !hiddenHere(c, z);
+}
+
+// Zone name as this screen sees it: the other player sees "（相手）" on the host's zones instead of their own.
+function zn(z) {
+  if (viewSide() !== 1) return z.name;
+  const base = z.name.replace(/（相手）$/, '');
+  return z.side === 1 ? base : base + '（相手）';
+}
+
+function locateIn(st, cid) {
+  for (const zid in st.piles) {
+    if (st.piles[zid].includes(cid)) return st.zones.find(z => z.id === zid) || null;
+  }
+  return null;
+}
+
+// Changes from state a to state b, as small as possible so two players rarely overwrite each other.
+function diffState(a, b) {
+  const d = {};
+  const set = {}, add = {}, del = [];
+  for (const id in b.cards) {
+    const x = a.cards[id], y = b.cards[id];
+    if (!x) { add[id] = y; continue; }
+    const ch = {};
+    for (const k of new Set(Object.keys(x).concat(Object.keys(y)))) {
+      if (JSON.stringify(x[k]) !== JSON.stringify(y[k])) ch[k] = y[k] === undefined ? null : y[k];
+    }
+    if (Object.keys(ch).length) set[id] = ch;
+  }
+  for (const id in a.cards) if (!b.cards[id]) del.push(id);
+  const piles = {};
+  for (const zid of new Set(Object.keys(a.piles).concat(Object.keys(b.piles)))) {
+    const x = a.piles[zid] || [], y = b.piles[zid] || [];
+    if (JSON.stringify(x) !== JSON.stringify(y)) piles[zid] = y;
+  }
+  if (Object.keys(set).length) d.set = set;
+  if (Object.keys(add).length) d.add = add;
+  if (del.length) d.del = del;
+  if (Object.keys(piles).length) d.piles = piles;
+  return Object.keys(d).length ? d : null;
+}
+
+// Applies a diff to st. Each card ends up in exactly one pile: a card the diff does not
+// mention stays where it is, even if the sender had an older view of that pile.
+function applyDiff(st, d) {
+  const before = {};
+  for (const zid in st.piles) for (const id of st.piles[zid]) before[id] = zid;
+  for (const id of d.del || []) delete st.cards[id];
+  for (const [id, c] of Object.entries(d.add || {})) {
+    if (c && typeof c === 'object') st.cards[id] = Object.assign({}, c, { id });
+  }
+  for (const [id, ch] of Object.entries(d.set || {})) {
+    if (st.cards[id] && ch && typeof ch === 'object') {
+      const { id: _ignore, ...rest } = ch;
+      Object.assign(st.cards[id], rest);
+    }
+  }
+  const zoneOk = zid => st.zones.some(z => z.id === zid);
+  const changed = Object.keys(d.piles || {}).filter(zoneOk);
+  const moved = new Set();
+  for (const zid of changed) {
+    const arr = Array.isArray(d.piles[zid]) ? d.piles[zid] : [];
+    const next = [...new Set(arr)].filter(id => st.cards[id] && !moved.has(id));
+    next.forEach(id => moved.add(id));
+    st.piles[zid] = next;
+  }
+  for (const zid in st.piles) {
+    if (!zoneOk(zid)) { delete st.piles[zid]; continue; }
+    if (!changed.includes(zid)) st.piles[zid] = st.piles[zid].filter(id => st.cards[id] && !moved.has(id));
+  }
+  const placed = new Set(Object.values(st.piles).flat());
+  for (const id in st.cards) {
+    if (placed.has(id)) continue;
+    const zid = zoneOk(before[id]) ? before[id] : (st.zones[0] && st.zones[0].id);
+    if (zid) (st.piles[zid] || (st.piles[zid] = [])).push(id);
+    else delete st.cards[id];
+  }
+}
 const pileOf = zid => S.piles[zid] || (S.piles[zid] = []);
 
 function locate(cid) {
@@ -163,13 +271,26 @@ function updateRecButton() {
 }
 
 function act(label, fn) {
+  if (spectating()) return;
+  if (isGuest()) {
+    // The room host keeps the real board: send what changed and show it here right away.
+    const before = clone(S);
+    fn();
+    const d = diffState(before, S);
+    if (d) hook('sendOp', d, label);
+    render();
+    renderSide();
+    refreshPileView();
+    return;
+  }
   pushUndo();
   fn();
   afterChange(label);
 }
 
 function undo() {
-  if (replay || watch) return;
+  if (replay || spectating()) return;
+  if (isGuest()) return hook('remote', 'undo');
   const s = undoStack.pop();
   if (!s) return toast('これ以上は戻せません');
   redoStack.push(JSON.stringify(S));
@@ -179,7 +300,8 @@ function undo() {
 }
 
 function redo() {
-  if (replay || watch) return;
+  if (replay || spectating()) return;
+  if (isGuest()) return hook('remote', 'redo');
   const s = redoStack.pop();
   if (!s) return toast('やり直せる操作がありません');
   undoStack.push(JSON.stringify(S));
@@ -194,17 +316,18 @@ function effect(label, cid) {
   flash(cid);
 }
 
-function flash(cid) {
+// remote: the effect came from another screen, so do not send it on again.
+function flash(cid, remote) {
   const el = board.querySelector(`.card[data-card="${cid}"]`);
-  if (!el) return;
+  if (!el) { if (!remote) hook('fx', cid); return; }
   el.classList.remove('fx');
   void el.offsetWidth;
   el.classList.add('fx');
   setTimeout(() => el.classList.remove('fx'), 900);
-  hook('fx', cid);
+  if (!remote) hook('fx', cid);
 }
 
-function showBanner(text) {
+function showBanner(text, remote) {
   const b = $('#banner');
   b.textContent = text;
   b.hidden = false;
@@ -213,12 +336,13 @@ function showBanner(text) {
   b.classList.add('show');
   clearTimeout(showBanner.t);
   showBanner.t = setTimeout(() => { b.hidden = true; }, 1400 / speed);
-  hook('banner', text);
+  if (!remote) hook('banner', text);
 }
 
 const cardName = c => c.name || (c.token ? 'トークン' : 'カード');
 
 function save() {
+  if (isGuest()) return;   // the shared board belongs to the room host; our own board stays saved as it was
   if (!Store.saveState(S)) toast('保存に失敗しました（容量不足の可能性があります）');
 }
 
@@ -235,7 +359,8 @@ function place(el, x, y, w, h) {
   if (w != null) { el.style.width = w + 'px'; el.style.height = h + 'px'; }
 }
 
-function cardSlots(z, arr) {
+// rev: lay a spread out from the right, so it reads left to right on a flipped board.
+function cardSlots(z, arr, rev) {
   const n = arr.length, out = [];
   if (!n) return out;
   const cy = z.y + (z.h - CH) / 2;
@@ -247,7 +372,7 @@ function cardSlots(z, arr) {
   } else {
     const avail = z.w - 8 - CW;
     const step = n > 1 ? Math.min(CW + 6, avail / (n - 1)) : 0;
-    arr.forEach((id, i) => out.push({ id, x: z.x + 4 + i * step, y: cy }));
+    arr.forEach((id, i) => out.push({ id, x: rev ? z.x + z.w - 4 - CW - i * step : z.x + 4 + i * step, y: cy }));
   }
   return out;
 }
@@ -257,8 +382,9 @@ function cardEl(c, x, y, z, n) {
   el.dataset.card = c.id;
   el.dataset.zone = z.id;
   place(el, x, y, CW, CH);
-  if (c.faceUp && IMG[c.img]) el.style.backgroundImage = `url(${IMG[c.img]})`;
-  else if (c.faceUp) {
+  const hidden = hiddenHere(c, z);
+  if (!hidden && IMG[c.img]) el.style.backgroundImage = `url(${IMG[c.img]})`;
+  else if (!hidden) {
     el.classList.add('token');
     const t = div('tname');
     t.textContent = cardName(c);
@@ -294,10 +420,14 @@ function render() {
   board.textContent = '';
   board.classList.toggle('editing', mode === 'edit');
   const labels = [];
+  // The other player sees the board upside down, so their own side is at the bottom.
+  const flip = viewSide() === 1, W = boardW(st), H = boardH(st);
+  const fx = (x, w) => (flip ? W - x - w : x);
+  const fy = (y, h) => (flip ? H - y - h : y);
   for (const z of st.zones) {
     const el = div('zone ' + z.type);
     el.dataset.zone = z.id;
-    place(el, z.x, z.y, z.w, z.h);
+    place(el, fx(z.x, z.w), fy(z.y, z.h), z.w, z.h);
     el.style.setProperty('--zc', z.color || '#3b4a6b');
     if (mode === 'edit') {
       if (z.id === selZone) el.classList.add('sel');
@@ -306,14 +436,14 @@ function render() {
     board.append(el);
     const arr = st.piles[z.id] || [];
     if (mode !== 'edit') {
-      for (const p of cardSlots(z, arr)) board.append(cardEl(st.cards[p.id], p.x, p.y, z, arr.length));
+      for (const p of cardSlots(z, arr, flip)) board.append(cardEl(st.cards[p.id], fx(p.x, CW), fy(p.y, CH), z, arr.length));
     }
     labels.push([z, arr.length]);
   }
   for (const [z, n] of labels) {
     const l = div('zlabel');
-    l.textContent = z.name + (n && (z.type !== 'slot' || n > 1) ? ` ${n}` : '');
-    place(l, z.x + 2, z.y + 2);
+    l.textContent = zn(z) + (n && (z.type !== 'slot' || n > 1) ? ` ${n}` : '');
+    place(l, fx(z.x, z.w) + 2, fy(z.y, z.h) + 2);
     board.append(l);
   }
   const dur = replay ? Math.min(450, STEP_MS * 0.6 / speed) : 220;
@@ -349,7 +479,9 @@ function fit() {
 
 function boardPt(cx, cy) {
   const r = board.getBoundingClientRect();
-  return { x: (cx - r.left) / scale, y: (cy - r.top) / scale };
+  const x = (cx - r.left) / scale, y = (cy - r.top) / scale;
+  if (viewSide() === 1) return { x: boardW(S) - x, y: boardH(S) - y };
+  return { x, y };
 }
 
 function zoneAt(p) {
@@ -365,7 +497,7 @@ function renderSide() {
   $('#playPanel').hidden = mode !== 'play';
   $('#editPanel').hidden = mode !== 'edit';
   $('#historyPanel').hidden = !replay;
-  $('#playPanel .help').hidden = !!(replay || watch);
+  $('#playPanel .help').hidden = !!(replay || spectating());
   if (mode === 'edit') renderZoneForm();
   renderPreview();
   if (replay) renderHistory();
@@ -381,7 +513,8 @@ function renderPreview() {
   const pv = $('#preview');
   const info = $('#cardInfo');
   let c = previewCid && st.cards[previewCid];
-  if (c && watch && !c.faceUp) c = null;   // viewers must not see face-down cards
+  const cz = c && locateIn(st, previewCid);
+  if (c && (!cz || !canSee(c, cz))) c = null;   // never show a card this screen may not see
   pv.textContent = '';
   if (!c) {
     pv.classList.add('empty');
@@ -404,7 +537,7 @@ function renderPreview() {
   const name = $('#ciName'), memo = $('#ciMemo');
   if (document.activeElement !== name) name.value = c.name || '';
   if (document.activeElement !== memo) memo.value = c.memo || '';
-  name.disabled = memo.disabled = !!(replay || watch);
+  name.disabled = memo.disabled = !!(replay || spectating());
 }
 
 function editCardInfo(key, value) {
@@ -468,6 +601,10 @@ function renderZoneForm() {
     dt.onchange = () => update(o => { o.drawTo = dt.value || null; });
     f.append(field('引いたカードの行き先', dt));
   }
+
+  const sec = selectEl([['auto', '自動（横並びなら隠す）'], ['1', '隠す'], ['0', '隠さない']], z.secret == null ? 'auto' : z.secret ? '1' : '0');
+  sec.onchange = () => update(o => { if (sec.value === 'auto') delete o.secret; else o.secret = sec.value === '1'; });
+  f.append(field('対戦中、持ち主以外には裏向きで見せる', sec));
 
   const side = selectEl([['0', '自分'], ['1', '相手']], String(z.side));
   side.onchange = () => update(o => { o.side = +side.value; });
@@ -541,10 +678,10 @@ function moveItems(cid, fromZid) {
   const items = [{ header: '移動' }];
   for (const z of S.zones) {
     if (z.type === 'pile') {
-      items.push({ label: `${z.name}の上へ`, fn: () => act(moveLabel(cid, z), () => moveCard(cid, z.id)) });
-      items.push({ label: `${z.name}の下へ`, fn: () => act(moveLabel(cid, z) + '（下）', () => moveCard(cid, z.id, 0)) });
+      items.push({ label: `${zn(z)}の上へ`, fn: () => act(moveLabel(cid, z), () => moveCard(cid, z.id)) });
+      items.push({ label: `${zn(z)}の下へ`, fn: () => act(moveLabel(cid, z) + '（下）', () => moveCard(cid, z.id, 0)) });
     } else if (z.id !== fromZid) {
-      items.push({ label: `${z.name}へ`, fn: () => act(moveLabel(cid, z), () => moveCard(cid, z.id)) });
+      items.push({ label: `${zn(z)}へ`, fn: () => act(moveLabel(cid, z), () => moveCard(cid, z.id)) });
     }
   }
   return items;
@@ -553,8 +690,8 @@ function moveItems(cid, fromZid) {
 function pileItems(z) {
   const n = pileOf(z.id).length;
   const t = drawTarget(z);
-  const items = [{ header: `${z.name}（${n}枚）` }];
-  if (n && t) items.push({ label: `1枚引く（→${t.name}）`, fn: () => drawFrom(z.id) });
+  const items = [{ header: `${zn(z)}（${n}枚）` }];
+  if (n && t) items.push({ label: `1枚引く（→${zn(t)}）`, fn: () => drawFrom(z.id) });
   if (n) {
     items.push({ label: 'シャッフル', fn: () => act('シャッフル', () => shuffle(z.id)) });
     items.push({ label: '中身を見る', fn: () => openPileView(z.id) });
@@ -569,10 +706,11 @@ function cardMenu(cid, x, y) {
   if (!loc) return;
   const z = zoneById(loc.zid);
   const c = S.cards[cid];
-  const nm = cardName(c);
+  const seen = canSee(c, z);
+  const nm = seen ? cardName(c) : 'カード';
   const upd = (label, fn) => act(`${label}: ${nm}`, () => fn(S.cards[cid]));
   const items = [
-    { header: `${nm}（${z.name}）` },
+    { header: `${nm}（${zn(z)}）` },
     { label: '発動', fn: () => effect(`発動: ${nm}`, cid) },
     { label: c.chain ? `チェーンから外す（${c.chain}）` : `チェーンに積む（${nextChain()}）`, fn: () => upd('チェーン', o => { o.chain = o.chain ? 0 : nextChain(); }) },
     { label: c.target ? '対象を外す' : '対象にする', fn: () => upd('対象', o => { o.target = !o.target; }) },
@@ -583,8 +721,8 @@ function cardMenu(cid, x, y) {
     { label: c.rot ? '縦向きにする' : '横向きにする', fn: () => upd('縦横', o => { o.rot = !o.rot; }) },
     { label: `カウンター +1（${c.counter || 0}）`, fn: () => upd('カウンター', o => { o.counter = (o.counter || 0) + 1; }) },
     { label: 'カウンター −1', fn: () => upd('カウンター', o => { o.counter = Math.max(0, (o.counter || 0) - 1); }) },
-    { label: '詳細・名前とメモ', fn: () => { showPreview(cid); $('#ciName').focus(); } },
   ];
+  if (seen) items.push({ label: '詳細・名前とメモ', fn: () => { showPreview(cid); $('#ciName').focus(); } });
   if (hasMarks()) items.push({ label: 'すべてのマークを外す', fn: clearMarks });
   if (z.type === 'pile' && loc.i === pileOf(z.id).length - 1) items.push({ sep: true }, ...pileItems(z));
   items.push(...moveItems(cid, z.id));
@@ -649,13 +787,14 @@ function refreshPileView() {
   const z = zoneById(pileViewZid);
   if (!z) { closePileView(); return; }
   const arr = pileOf(z.id).slice().reverse();
-  $('#pvTitle').textContent = `${z.name}（${arr.length}枚）`;
+  $('#pvTitle').textContent = `${zn(z)}（${arr.length}枚）`;
   const g = $('#pvGrid');
   g.textContent = '';
   for (const cid of arr) {
     const c = S.cards[cid];
     const el = div('pvcard' + (c.faceUp ? '' : ' down'));
-    if (IMG[c.img]) el.style.backgroundImage = `url(${IMG[c.img]})`;
+    if (!canSee(c, z)) el.classList.add('back');
+    else if (IMG[c.img]) el.style.backgroundImage = `url(${IMG[c.img]})`;
     else el.textContent = cardName(c);
     el.onclick = e => cardMenu(cid, e.clientX, e.clientY);
     g.append(el);
@@ -673,7 +812,7 @@ let ghost = null;
 let lastTap = { cid: null, t: 0 };
 
 board.addEventListener('pointerdown', e => {
-  if (replay || watch || e.button !== 0) return;
+  if (replay || spectating() || e.button !== 0) return;
   closeMenu();
   const p = boardPt(e.clientX, e.clientY);
   if (mode === 'edit') return editDown(e, p);
@@ -720,14 +859,14 @@ window.addEventListener('pointercancel', () => {
 
 // During a replay, clicking a card only shows its details.
 board.addEventListener('click', e => {
-  if (!replay && !watch) return;
+  if (!replay && !spectating()) return;
   const cEl = e.target.closest('.card');
   if (cEl) showPreview(cEl.dataset.card);
 });
 
 board.addEventListener('contextmenu', e => {
   e.preventDefault();
-  if (replay || watch || mode === 'edit') return;
+  if (replay || spectating() || mode === 'edit') return;
   if (Date.now() - longPressAt < 700) return;  // the long press already opened the menu
   const cEl = e.target.closest('.card');
   const p = boardPt(e.clientX, e.clientY);
@@ -779,7 +918,8 @@ function endDrag(e) {
   if (!z || !loc) { render(); return; }
   if (z.type === 'spread') {
     const rest = pileOf(z.id).filter(id => id !== cid);
-    const idx = cardSlots(z, rest).filter(s => s.x + CW / 2 < p.x).length;
+    const rev = viewSide() === 1;
+    const idx = cardSlots(z, rest, rev).filter(s => (rev ? s.x + CW / 2 > p.x : s.x + CW / 2 < p.x)).length;
     if (loc.zid === z.id && idx === loc.i) { render(); return; }
     act(moveLabel(cid, z), () => moveCard(cid, z.id, idx));
   } else {
@@ -790,7 +930,9 @@ function endDrag(e) {
 
 function moveLabel(cid, z) {
   const c = S.cards[cid];
-  return `${c.faceUp || z.face === 'up' ? cardName(c) : '裏向きのカード'} → ${z.name}`;
+  const from = locateIn(S, cid);
+  const known = from && canSee(c, from) && (c.faceUp || z.face === 'up');
+  return `${known ? cardName(c) : '裏向きのカード'} → ${z.name}`;
 }
 
 // ---------- layout editing ----------
@@ -911,6 +1053,7 @@ function pickJSON(cb) {
 
 // ---------- toolbar ----------
 function setMode(m) {
+  if (m === 'edit' && watch) return;
   mode = m;
   $('#modePlay').classList.toggle('on', m === 'play');
   $('#modeEdit').classList.toggle('on', m === 'edit');
@@ -975,6 +1118,7 @@ $('#btnBanner').onclick = () => {
 
 $('#btnReplay').onclick = () => {
   if (rec) return toast('記録中はリプレイできません');
+  if (hook('side') != null) return toast('対戦中はリプレイできません');
   if (!lastReplay || lastReplay.length < 2) return toast('記録されたリプレイがありません');
   setMode('play');
   closePileView();
@@ -1173,6 +1317,7 @@ function toast(msg) {
 // ---------- API for the slicer ----------
 const App = {
   zones: () => S.zones,
+  mySide: () => viewSide() || 0,
   toast,
   // items: [{ url, copies }]; returns the number of cards added
   async addCards(zid, items) {
@@ -1182,7 +1327,8 @@ const App = {
     for (const it of items) {
       const im = uid('i');
       IMG[im] = it.url;
-      await Store.putImage(im, it.url);
+      if (isGuest()) hook('sendImg', im, it.url);
+      else await Store.putImage(im, it.url);
       for (let k = 0; k < (it.copies || 1); k++) ids.push(im);
     }
     act('カード追加', () => {

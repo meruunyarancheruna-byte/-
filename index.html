@@ -23,7 +23,7 @@
     <button id="btnReplay">リプレイ</button>
     <button id="btnReset">初期位置に戻す</button>
     <button id="btnData">データ</button>
-    <button id="btnWatch">観戦</button>
+    <button id="btnWatch">ルーム</button>
   </div>
 </header>
 
@@ -111,37 +111,43 @@
 
 <div id="watchBar" hidden>
   <span id="wbInfo"></span>
-  <button id="wbLeave">観戦をやめる</button>
+  <button id="wbLeave">抜ける</button>
 </div>
 
 <div id="watchDlg" class="overlay" hidden>
   <div class="dlg">
-    <h2>観戦</h2>
-    <h3>自分の盤面を見てもらう</h3>
+    <h2>ルーム（対戦・観戦）</h2>
+    <h3>ルームを作る</h3>
     <div id="wHostOff">
-      <p class="note">ルームを作ると、コードかURLを知っている人があなたの盤面をリアルタイムで見られます。見る人は操作できません。</p>
-      <div class="btnrow"><button id="wStart" class="primary">観戦ルームを作る</button></div>
+      <p class="note">ルームを作ると、1人が対戦相手として一緒にカードを動かせます。ほかの人は観戦できます（操作はできません）。</p>
+      <div class="btnrow"><button id="wStart" class="primary">ルームを作る</button></div>
     </div>
     <div id="wHostOn" hidden>
       <div class="wcode" id="wCode"></div>
       <p class="note" id="wCount"></p>
+      <label class="field"><span>対戦相手に送るURL</span><input id="wUrlPlay" readonly></label>
       <div class="btnrow">
-        <input id="wUrl" readonly aria-label="観戦用のURL">
+        <button data-copy="#wUrlPlay">コピー</button>
+        <button class="wShare" data-share="#wUrlPlay">共有…</button>
       </div>
+      <label class="field"><span>観戦する人に送るURL</span><input id="wUrlWatch" readonly></label>
       <div class="btnrow">
-        <button id="wCopy">URLをコピー</button>
-        <button id="wShare">共有…</button>
-        <button id="wStop" class="danger">ルームを閉じる</button>
+        <button data-copy="#wUrlWatch">コピー</button>
+        <button class="wShare" data-share="#wUrlWatch">共有…</button>
       </div>
-      <p class="note">このページを閉じたり、スマホの画面を消したりすると、観戦が止まります。手札など表向きのカードは見る人にも見えます。裏向きのカードの画像は送りません。</p>
+      <div class="btnrow"><button id="wStop" class="danger">ルームを閉じる</button></div>
+      <p class="note">あなたの盤面が正式な盤面です。このページを閉じたり、スマホの画面を消したりすると、対戦も観戦も止まります。対戦中は、手札（横並びのゾーン）は持ち主にしか見えません。</p>
     </div>
     <hr>
-    <h3>ほかの人の盤面を見る</h3>
+    <h3>ほかの人のルームに入る</h3>
     <div class="btnrow">
       <input id="wJoinCode" placeholder="コード（6文字）" autocomplete="off" autocapitalize="off" aria-label="ルームのコード">
-      <button id="wJoin" class="primary">観戦する</button>
     </div>
-    <p class="note">観戦しているあいだ、自分の盤面はそのまま保存されています。</p>
+    <div class="btnrow">
+      <button id="wJoinPlay" class="primary">対戦相手として入る</button>
+      <button id="wJoinWatch">観戦する</button>
+    </div>
+    <p class="note">入っているあいだ、自分の盤面はそのまま保存されています。抜けると元に戻ります。</p>
     <div class="btnrow end"><button id="wClose">閉じる</button></div>
   </div>
 </div>
