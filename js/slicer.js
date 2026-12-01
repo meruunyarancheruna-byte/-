@@ -176,18 +176,21 @@ const Slicer = (() => {
     draw();
   }
 
+  // Options: 取り込まない first (for groups), then this player's zones, shared zones, the other side's.
   function zoneOptions(sel, value, allowSkip) {
     sel.textContent = '';
-    for (const z of App.zones()) {
-      const o = document.createElement('option');
-      o.value = z.id;
-      o.textContent = zn(z);
-      sel.append(o);
-    }
     if (allowSkip) {
       const o = document.createElement('option');
       o.value = SKIP;
       o.textContent = '取り込まない';
+      sel.append(o);
+    }
+    const mine = App.mySide();
+    const order = z => (z.side === mine ? 0 : z.side === BOTH ? 1 : 2);
+    for (const z of App.zones().slice().sort((a, b) => order(a) - order(b))) {
+      const o = document.createElement('option');
+      o.value = z.id;
+      o.textContent = zn(z);
       sel.append(o);
     }
     if (value && [...sel.options].some(o => o.value === value)) sel.value = value;
