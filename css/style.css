@@ -575,3 +575,4 @@ html, body { overscroll-behavior-y: none; }   /* the page handles the pull itsel
 .boardsize { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin: 6px 0; }
 .boardsize .bslabel { color: var(--muted); font-size: 12px; flex-basis: 100%; }
 .boardsize label { display: flex; align-items: center; gap: 4px; }
+.presetpick { display: flex; align-items: center; gap: 6px; }

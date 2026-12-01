@@ -105,7 +105,14 @@
         <button id="layoutImport">レイアウト読み込み</button>
       </div>
       <div class="btnrow">
-        <button id="layoutDefault">初期レイアウトに戻す</button>
+        <label class="presetpick">初期レイアウト
+          <select id="presetSel"><option value="ygo">遊戯王風</option><option value="dm">デュエマ</option></select>
+        </label>
+      </div>
+      <div class="btnrow">
+        <button id="layoutDefault">両方に適用</button>
+        <button id="presetMine">自分側だけ</button>
+        <button id="presetOpp">相手側だけ</button>
       </div>
       <p class="note">ゾーンはドラッグで移動、右下の角で大きさを変えられます。</p>
     </section>

@@ -22,6 +22,8 @@ Open `index.html` in a browser (Chrome or Edge recommended). No build step or se
 - **Marks**: from the card menu, mark a card as activated (a flash that also shows in the replay), add it to a numbered chain, target it, highlight it, or mark it as negated. "すべてのマークを外す" clears them.
 - **Tokens**: right-click an empty zone to place a card with no image, labelled with a name you type.
 - **Board size**: in 盤面編集, set the width and height, or use 真ん中を広げる (taller, with the new room between the two sides: your zones move down) and 右を広げる. New zones are placed in the middle. The whole board is always scaled to fit the screen, so a bigger board shows smaller cards.
+- **Layout presets**: in 盤面編集, choose 遊戯王風 or デュエマ and apply it to 両方 (both sides), 自分側だけ or 相手側だけ. Applying one side keeps the other side's zones and cards, and resizes the board to fit.
+- **Duel Masters helpers** (zones with a 役割 / role): tap a card in a マナ zone to turn it (マナを捻る) and tap again to untap; マナチャージ in a card's menu; ブレイク（手札へ） for cards in a シールド zone; 「…」をすべてアンタップ, and 自分側をすべてアンタップ from an empty spot; on a deck, ゲーム開始 (shuffle, 5 shields, draw 5) and ターン開始 (untap your side, draw 1). In a spread, turned cards get the extra room they need.
 - **Zone owner (所属)**: 自分, 相手 or 両方. A 両方 zone is used by both players: it is never hidden as a secret zone, keeps its name on the other player's screen, a card drawn from it goes to the drawer's hand, and 相手側に反転コピー keeps it as it is.
 - Mirror your side of the board to create the opponent's side.
 - Undo (Ctrl+Z) and redo (Ctrl+Y or Ctrl+Shift+Z).

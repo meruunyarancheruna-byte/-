@@ -217,8 +217,82 @@ function defaultZones() {
   return zones;
 }
 
+// Duel Masters: this side's half (500 x 430). Rows from the middle outwards:
+// battle zone; shields, graveyard, deck; mana, 超次元, 超GR; hand.
+function dmHalf() {
+  const z = (p) => makeZone(Object.assign({ w: 60, h: 100, side: 0 }, p));
+  const hand = z({ type: 'spread', name: '手札', x: 10, y: 325, w: 480, color: '#4a3b6b' });
+  return [
+    z({ type: 'spread', name: 'バトルゾーン', role: 'battle', face: 'up', secret: false, x: 10, y: 10, w: 480, color: '#2d4a3a' }),
+    z({ type: 'spread', name: 'シールド', role: 'shield', face: 'down', secret: false, x: 10, y: 115, w: 340, color: '#3b4a6b' }),
+    z({ type: 'pile', name: '墓地', face: 'up', x: 360, y: 115, color: '#5a3a2f' }),
+    z({ type: 'pile', name: '山札', face: 'down', x: 430, y: 115, color: '#2f5a4a', drawTo: hand.id }),
+    z({ type: 'spread', name: 'マナ', role: 'mana', face: 'up', secret: false, x: 10, y: 220, w: 340, color: '#3a5a3a' }),
+    z({ type: 'pile', name: '超次元', face: 'up', x: 360, y: 220, color: '#5a3a5a' }),
+    z({ type: 'pile', name: '超GR', face: 'down', x: 430, y: 220, color: '#3a3a5a' }),
+    hand,
+  ];
+}
+
+// The other player's copy of a half: turned around within the half, named （相手）.
+function oppositeHalf(zones, W, H) {
+  const ids = {};
+  const out = zones.map(z => {
+    const c = Object.assign({}, z, { id: uid('z'), name: z.name + '（相手）', side: 1, x: W - z.x - z.w, y: H - z.y - z.h });
+    ids[z.id] = c.id;
+    return c;
+  });
+  out.forEach(c => { c.drawTo = c.drawTo ? ids[c.drawTo] || null : null; });
+  return out;
+}
+
+// Layout presets, as three bands from the top: the other side, the middle, this side.
+// Zone y values are relative to the top of their band.
+const PRESETS = {
+  ygo: { name: '遊戯王風', build() {
+    const all = defaultZones();
+    const band = (f, top) => all.filter(f).map(z => Object.assign(z, { y: z.y - top }));
+    return { W: 500, opp: { h: 270, zones: band(z => z.side === 1, 0) },
+      mid: { h: 100, zones: band(z => z.side === BOTH, 270) }, mine: { h: 280, zones: band(z => z.side === 0, 370) } };
+  } },
+  dm: { name: 'デュエマ', build() {
+    const mine = dmHalf();
+    return { W: 500, opp: { h: 430, zones: oppositeHalf(mine, 500, 430) }, mid: { h: 20, zones: [] }, mine: { h: 430, zones: mine } };
+  } },
+};
+
 function defaultLayout() {
   return { bw: DEFAULT_SIZE[0], bh: DEFAULT_SIZE[1], zones: defaultZones() };
+}
+
+// Puts a preset on the board: on both sides, or on one side only (the other side's zones and
+// cards stay, and the board grows or shrinks to fit).
+function applyPreset(key, scope) {
+  const L = PRESETS[key].build();
+  const shift = (zones, dy) => zones.forEach(z => { z.y += dy; });
+  let zones, W = L.W, H;
+  if (scope === 'both') {
+    shift(L.mid.zones, L.opp.h);
+    shift(L.mine.zones, L.opp.h + L.mid.h);
+    zones = L.opp.zones.concat(L.mid.zones, L.mine.zones);
+    H = L.opp.h + L.mid.h + L.mine.h;
+  } else if (scope === 'mine') {
+    const keep = clone(S.zones.filter(z => z.side !== 0));
+    const top = keep.length ? Math.max(...keep.map(z => z.y + z.h)) + 10 : 0;
+    shift(L.mine.zones, top);
+    zones = keep.concat(L.mine.zones);
+    H = top + L.mine.h;
+    W = Math.max(W, boardW(S));
+  } else {
+    const keep = clone(S.zones.filter(z => z.side !== 1));
+    const minY = keep.length ? Math.min(...keep.map(z => z.y)) : 0;
+    const dy = L.opp.h + 10 - minY;
+    shift(keep, dy);
+    zones = L.opp.zones.concat(keep);
+    H = Math.max(...zones.map(z => z.y + z.h)) + 10;
+    W = Math.max(W, boardW(S));
+  }
+  replaceZones(zones, W, H);
 }
 
 const newState = () => Object.assign(defaultLayout(), { cards: {}, piles: {} });
@@ -365,7 +439,8 @@ function place(el, x, y, w, h) {
 }
 
 // rev: lay a spread out from the right, so it reads left to right on a flipped board.
-function cardSlots(z, arr, rev) {
+// cards: the card table (for turned cards, which take more room in a spread).
+function cardSlots(z, arr, rev, cards) {
   const n = arr.length, out = [];
   if (!n) return out;
   const cy = z.y + (z.h - CH) / 2;
@@ -375,9 +450,18 @@ function cardSlots(z, arr, rev) {
     const cx = z.x + (z.w - CW) / 2;
     arr.forEach((id, i) => out.push({ id, x: cx + (i - (n - 1)) * 6, y: cy }));
   } else {
-    const avail = z.w - 8 - CW;
-    const step = n > 1 ? Math.min(CW + 6, avail / (n - 1)) : 0;
-    arr.forEach((id, i) => out.push({ id, x: rev ? z.x + z.w - 4 - CW - i * step : z.x + 4 + i * step, y: cy }));
+    const cs = cards || S.cards;
+    const ws = arr.map(id => (cs[id] && cs[id].rot ? CH : CW));
+    const avail = z.w - 8;
+    const full = ws.reduce((a, w) => a + w, 0) + 6 * (n - 1);
+    // Squeeze the cards together when they do not fit side by side.
+    const k = full > avail && n > 1 ? Math.max(0, (avail - ws[n - 1]) / (full - ws[n - 1])) : 1;
+    let at = 0;
+    arr.forEach((id, i) => {
+      const left = rev ? z.x + z.w - 4 - at - ws[i] : z.x + 4 + at;
+      out.push({ id, x: left + (ws[i] - CW) / 2, y: cy });
+      at += (ws[i] + 6) * k;
+    });
   }
   return out;
 }
@@ -443,7 +527,7 @@ function render() {
     board.append(el);
     const arr = st.piles[z.id] || [];
     if (mode !== 'edit') {
-      for (const p of cardSlots(z, arr, flip)) board.append(cardEl(st.cards[p.id], fx(p.x, CW), fy(p.y, CH), z, arr.length));
+      for (const p of cardSlots(z, arr, flip, st.cards)) board.append(cardEl(st.cards[p.id], fx(p.x, CW), fy(p.y, CH), z, arr.length));
     }
     labels.push([z, arr.length]);
   }
@@ -616,6 +700,10 @@ function renderZoneForm() {
     f.append(field('引いたカードの行き先', dt));
   }
 
+  const role = selectEl([['', 'なし'], ['mana', 'マナ（タップで捻る）'], ['shield', 'シールド（ブレイクできる）'], ['battle', 'バトルゾーン']], z.role || '');
+  role.onchange = () => update(o => { if (role.value) o.role = role.value; else delete o.role; });
+  f.append(field('役割', role));
+
   const sec = selectEl([['auto', '自動（横並びなら隠す）'], ['1', '隠す'], ['0', '隠さない']], z.secret == null ? 'auto' : z.secret ? '1' : '0');
   sec.onchange = () => update(o => { if (sec.value === 'auto') delete o.secret; else o.secret = sec.value === '1'; });
   f.append(field('対戦中、持ち主以外には裏向きで見せる', sec));
@@ -733,6 +821,10 @@ function pileItems(z) {
     items.push({ label: 'すべて表向きにする', fn: () => act('表向き', () => pileOf(z.id).forEach(id => { S.cards[id].faceUp = true; })) });
     items.push({ label: `この山のカードをすべて削除（${n}枚）`, danger: true, fn: () => clearZone(z) });
   }
+  if (z.face === 'down' && t && z.side !== BOTH) {
+    if (n && roleZone(z.side, 'shield')) items.push({ label: 'ゲーム開始（シャッフル・シールド5枚・5枚引く）', fn: () => gameStart(z) });
+    if (roleZone(z.side, 'mana')) items.push({ label: 'ターン開始（全アンタップして1枚引く）', fn: () => turnStart(z) });
+  }
   return items;
 }
 
@@ -753,11 +845,19 @@ function cardMenu(cid, x, y) {
     { label: c.neg ? '無効マークを外す' : '無効マーク', fn: () => upd('無効', o => { o.neg = !o.neg; }) },
     { sep: true },
     { label: c.faceUp ? '裏向きにする' : '表向きにする', fn: () => upd('表裏', o => { o.faceUp = !o.faceUp; }) },
-    { label: c.rot ? '縦向きにする' : '横向きにする', fn: () => upd('縦横', o => { o.rot = !o.rot; }) },
+    { label: z.role === 'mana' ? (c.rot ? 'アンタップ' : 'タップ（マナを捻る）') : z.role === 'battle' ? (c.rot ? 'アンタップ' : 'タップ') : c.rot ? '縦向きにする' : '横向きにする',
+      fn: () => upd(z.role ? (c.rot ? 'アンタップ' : 'タップ') : '縦横', o => { o.rot = !o.rot; }) },
     { label: `カウンター +1（${c.counter || 0}）`, fn: () => upd('カウンター', o => { o.counter = (o.counter || 0) + 1; }) },
   ];
   if (c.counter) items.push({ label: 'カウンター −1', fn: () => upd('カウンター', o => { o.counter = Math.max(0, (o.counter || 0) - 1); }) });
   if (seen) items.push({ label: '詳細・名前とメモ', fn: () => { showPreview(cid); $('#ciName').focus(); } });
+  const mana = roleZone(sideOf(z), 'mana');
+  if (mana && z.role !== 'mana') items.push({ label: 'マナチャージ', fn: () => act(`マナチャージ: ${nm}`, () => moveCard(cid, mana.id)) });
+  const hand = handOf(sideOf(z));
+  if (z.role === 'shield' && hand) items.push({ label: 'ブレイク（手札へ）', fn: () => act(`ブレイク: ${zn(z)}`, () => moveCard(cid, hand.id)) });
+  if (pileOf(z.id).some(id => S.cards[id].rot)) {
+    items.push({ label: `「${zn(z)}」をすべてアンタップ`, fn: () => act('アンタップ', () => pileOf(z.id).forEach(id => { S.cards[id].rot = false; })) });
+  }
   if (hasMarks()) items.push({ label: 'すべてのマークを外す', fn: clearMarks });
   items.push({ sep: true });
   items.push({ label: '移動…', fn: () => setTimeout(() => openMenu(moveItems(cid, z.id), x, y), 0) });
@@ -767,6 +867,39 @@ function cardMenu(cid, x, y) {
   }
   if (z.type === 'pile' && loc.i === pileOf(z.id).length - 1) items.push({ sep: true }, ...pileItems(z));
   openMenu(items, x, y);
+}
+
+// Zones by role (Duel Masters): mana, shield and battle zones.
+const sideOf = z => (z.side === BOTH ? viewSide() || 0 : z.side);
+const roleZone = (side, role) => S.zones.find(o => o.side === side && o.role === role);
+const handOf = side => S.zones.find(o => o.type === 'spread' && o.side === side && !o.role);
+const sideName = side => (side === (viewSide() || 0) ? '自分' : '相手');
+
+function untapSide(side) {
+  const ids = S.zones.filter(o => o.side === side).flatMap(o => pileOf(o.id)).filter(id => S.cards[id].rot);
+  if (!ids.length) return toast('タップしているカードはありません');
+  act(`全アンタップ: ${sideName(side)}`, () => ids.forEach(id => { S.cards[id].rot = false; }));
+}
+
+// Duel Masters game start: shuffle, 5 shields, draw 5.
+function gameStart(deck) {
+  const side = deck.side, shield = roleZone(side, 'shield'), hand = drawTarget(deck);
+  if (!shield || !hand) return;
+  act(`ゲーム開始: ${sideName(side)}`, () => {
+    shuffle(deck.id);
+    for (let i = 0; i < 5; i++) { const a = pileOf(deck.id); if (a.length) moveCard(a[a.length - 1], shield.id); }
+    for (let i = 0; i < 5; i++) { const a = pileOf(deck.id); if (a.length) moveCard(a[a.length - 1], hand.id); }
+  });
+}
+
+// Turn start: untap this side, then draw one.
+function turnStart(deck) {
+  const side = deck.side, hand = drawTarget(deck);
+  act(`ターン開始: ${sideName(side)}`, () => {
+    S.zones.filter(o => o.side === side).forEach(o => pileOf(o.id).forEach(id => { S.cards[id].rot = false; }));
+    const a = pileOf(deck.id);
+    if (a.length && hand) moveCard(a[a.length - 1], hand.id);
+  });
 }
 
 function nextChain() {
@@ -806,6 +939,11 @@ function openContext(cid, zid, x, y) {
   if (z) items.push({ sep: true }, { label: `トークンを置く（${zn(z)}）`, fn: () => addToken(z.id) });
   if (z && z.type !== 'pile' && pileOf(z.id).length) items.push({ label: `「${zn(z)}」のカードをすべて削除`, danger: true, fn: () => clearZone(z) });
   if (hasMarks()) items.push({ sep: true }, { label: 'すべてのマークを外す', fn: clearMarks });
+  if (S.zones.some(o => o.role)) {
+    const me = viewSide() || 0;
+    items.push({ sep: true }, { label: '自分側をすべてアンタップ', fn: () => untapSide(me) });
+    if (viewSide() == null) items.push({ label: '相手側をすべてアンタップ', fn: () => untapSide(1 - me) });
+  }
   if (items.length && items[0].sep) items.shift();
   if (items.length) openMenu(items, x, y);
 }
@@ -914,6 +1052,12 @@ function tap(gs, e) {
   const z = gs.zid && zoneById(gs.zid);
   if (z && z.type === 'pile') { openMenu(pileItems(z), e.clientX, e.clientY); return; }
   if (!gs.cid) return;
+  if (z && z.role === 'mana') {   // tap a mana card to turn it (マナを捻る) or turn it back
+    const c = S.cards[gs.cid];
+    act(c.rot ? 'マナをアンタップ' : 'マナを捻る', () => { S.cards[gs.cid].rot = !S.cards[gs.cid].rot; });
+    showPreview(gs.cid);
+    return;
+  }
   const now = Date.now();
   if (lastTap.cid === gs.cid && now - lastTap.t < 350) {
     lastTap = { cid: null, t: 0 };
@@ -1096,7 +1240,7 @@ function replaceZones(zones, bw, bh) {
     for (const old of S.zones) {
       const ids = S.piles[old.id] || [];
       if (!ids.length) continue;
-      const to = zones.find(z => z.side === old.side && z.name === old.name) ||
+      const to = zones.find(z => z.id === old.id) || zones.find(z => z.side === old.side && z.name === old.name) ||
         zones.find(z => z.name === old.name) || fallback(old.side);
       if (!to) { ids.forEach(id => delete S.cards[id]); continue; }
       (piles[to.id] || (piles[to.id] = [])).push(...ids);
@@ -1127,7 +1271,9 @@ function cleanImages() {
   }
 }
 
-$('#layoutDefault').onclick = () => { const l = defaultLayout(); replaceZones(l.zones, l.bw, l.bh); };
+$('#layoutDefault').onclick = () => applyPreset($('#presetSel').value, 'both');
+$('#presetMine').onclick = () => applyPreset($('#presetSel').value, 'mine');
+$('#presetOpp').onclick = () => applyPreset($('#presetSel').value, 'opp');
 
 $('#layoutExport').onclick = () => download('layout.json', { type: 'cardtable-layout', zones: S.zones, bw: boardW(S), bh: boardH(S) });
 
