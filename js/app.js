@@ -68,7 +68,7 @@ function hiddenHere(c, z) {
 // c.peek: a face-down card the owner lets the other player look at (it stays face down).
 function canSee(c, z) {
   const side = viewSide();
-  if (c.peek && !c.faceUp) return true;
+  if (c.peek && !c.faceUp && (!c.peekUntil || replay || Date.now() < c.peekUntil)) return true;
   if (spectating()) return !hiddenHere(c, z);
   if (side == null) return true;
   return z.side === side || !hiddenHere(c, z);
@@ -443,37 +443,31 @@ function redo() {
 }
 
 // Effects that do not change the board (activation flash). Recorded, but not undoable.
-// A face-down card activated from a pile (the deck, for example) is shown to everyone.
+// A face-down card activated from a pile (the deck, for example) turns face up there for a
+// moment on every screen. peekUntil limits how long the other player may see it.
+const SHOW_MS = 1500;
 function effect(label, cid) {
   const loc = locate(cid), z = loc && zoneById(loc.zid), c = S.cards[cid];
-  if (z && z.type === 'pile' && c && !c.faceUp && !c.peek) {
-    act(`公開: ${cardName(c)}（${z.name}）`, () => { S.cards[cid].peek = true; });
+  if (z && z.type === 'pile' && c && !c.faceUp) {
+    act(`公開: ${cardName(c)}（${z.name}）`, () => { S.cards[cid].peek = true; S.cards[cid].peekUntil = Date.now() + 8000; });
   }
   if (rec) recordFrame({ label, state: clone(S), fx: cid });
   flash(cid);
 }
 
-// Shows a card shown from a pile big on screen for a moment. On another screen the card's
-// face may arrive a little after the effect, so it tries again shortly.
+const shownNow = new Map();   // card id -> time until which it shows face up on its pile
+// On another screen the card's face may arrive a little after the effect, so it tries again.
 function showFromPile(cid, tries = 4) {
   const st = curState(), c = st.cards[cid], z = c && locateIn(st, cid);
   if (!c || !z || z.type !== 'pile' || c.faceUp) return;
-  if (!c.peek || !canSee(c, z) || (c.img && !IMG[c.img] && !c.name)) {
+  if (!canSee(c, z) || (c.img && !IMG[c.img] && !c.name)) {
     if (tries > 0) setTimeout(() => showFromPile(cid, tries - 1), 400);
     return;
   }
-  const v = $('#revealView');
-  const card = v.querySelector('.rv-card');
-  card.textContent = '';
-  card.style.backgroundImage = IMG[c.img] ? `url(${IMG[c.img]})` : '';
-  card.classList.toggle('rv-token', !IMG[c.img]);
-  if (!IMG[c.img]) card.textContent = cardName(c);
-  v.querySelector('.rv-cap').textContent = `公開：${cardName(c)}（${zn(z)}）`;
-  v.hidden = false;
-  clearTimeout(showFromPile.t);
-  showFromPile.t = setTimeout(() => { v.hidden = true; }, 2500);
+  shownNow.set(cid, Date.now() + SHOW_MS);
+  render();
+  setTimeout(render, SHOW_MS + 50);
 }
-$('#revealView').addEventListener('click', () => { $('#revealView').hidden = true; });
 
 // remote: the effect came from another screen, so do not send it on again.
 function flash(cid, remote) {
@@ -623,6 +617,16 @@ function render() {
     const arr = st.piles[z.id] || [];
     if (mode !== 'edit') {
       for (const p of cardSlots(z, arr, flip, st.cards)) board.append(cardEl(st.cards[p.id], fx(p.x, CW), fy(p.y, CH), z, arr.length));
+      if (z.type === 'pile') {
+        // A card activated from this pile, face up for a moment.
+        for (const id of arr) {
+          if (!(shownNow.get(id) > Date.now())) continue;
+          const face = Object.assign({}, st.cards[id], { faceUp: true, peek: false, rot: false });
+          const el = cardEl(face, fx(z.x + (z.w - CW) / 2, CW), fy(z.y + (z.h - CH) / 2, CH), z, 1);
+          el.classList.add('fx', 'shown');
+          board.append(el);
+        }
+      }
     }
     labels.push([z, arr.length]);
   }
