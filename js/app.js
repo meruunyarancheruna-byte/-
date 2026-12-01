@@ -190,32 +190,36 @@ function mirrorOf(zones) {
 
 // The default layout: both sides and the shared zones (500 x 650).
 function defaultZones() {
+  // 500 x 810: the other side 0-370, the middle 370-470, this side 470-810.
   const z = (p) => makeZone(Object.assign({ w: 60, h: 100 }, p));
   const deck = side => ({ type: 'pile', color: '#2f5a4a', side });
   const grave = side => ({ type: 'pile', face: 'up', color: '#5a3a2f', side });
   const extra = side => ({ type: 'pile', face: 'down', role: 'outside', drawTo: NO_DRAW, color: '#3a4f5a', side });
   const hand = side => ({ type: 'spread', color: '#4a3b6b', side });
-  // this side: EXデッキ beside the メイン row, the hand below
-  const myHand = z(Object.assign(hand(0), { name: '手札', x: 10, y: 490, w: 410 }));
+  const spell = { type: 'slot', color: '#2f4a5a' };
+  // this side: EXデッキ・メイン1-5・墓地, then 魔罠1-5・山札, then the hand
+  const myHand = z(Object.assign(hand(0), { name: '手札', x: 10, y: 700, w: 480 }));
   const zones = [
     myHand,
-    z(Object.assign(deck(0), { name: '山札', x: 430, y: 490, drawTo: myHand.id })),
-    z(Object.assign(grave(0), { name: '墓地', x: 430, y: 380 })),
-    z(Object.assign(extra(0), { name: 'EXデッキ', x: 10, y: 380 })),
+    z(Object.assign(deck(0), { name: '山札', x: 430, y: 590, drawTo: myHand.id })),
+    z(Object.assign(grave(0), { name: '墓地', x: 430, y: 480 })),
+    z(Object.assign(extra(0), { name: 'EXデッキ', x: 10, y: 480 })),
   ];
-  for (let i = 0; i < 5; i++) zones.push(z({ type: 'slot', name: 'メイン' + (i + 1), x: 80 + i * 70, y: 380 }));
+  for (let i = 0; i < 5; i++) zones.push(z({ type: 'slot', name: 'メイン' + (i + 1), x: 80 + i * 70, y: 480 }));
+  for (let i = 0; i < 5; i++) zones.push(z(Object.assign({}, spell, { name: '魔罠' + (i + 1), x: 80 + i * 70, y: 590 })));
   // used by both players
-  zones.push(z({ type: 'slot', name: 'EXモンスターゾーン', x: 150, y: 270, side: BOTH }));
-  zones.push(z({ type: 'slot', name: 'EXモンスターゾーン', x: 290, y: 270, side: BOTH }));
-  // the other side
-  const oppHand = z(Object.assign(hand(1), { name: '手札（相手）', x: 80, y: 40, w: 410 }));
+  zones.push(z({ type: 'slot', name: 'EXモンスターゾーン', x: 150, y: 370, side: BOTH }));
+  zones.push(z({ type: 'slot', name: 'EXモンスターゾーン', x: 290, y: 370, side: BOTH }));
+  // the other side, turned around: hand; 山札・魔罠; 墓地・メイン・EXデッキ
+  const oppHand = z(Object.assign(hand(1), { name: '手札（相手）', x: 10, y: 40, w: 480 }));
   zones.push(
     oppHand,
-    z(Object.assign(deck(1), { name: '山札（相手）', x: 10, y: 40, drawTo: oppHand.id })),
-    z(Object.assign(grave(1), { name: '墓地（相手）', x: 10, y: 160 })),
-    z(Object.assign(extra(1), { name: 'EXデッキ（相手）', x: 430, y: 160 })),
+    z(Object.assign(deck(1), { name: '山札（相手）', x: 10, y: 150, drawTo: oppHand.id })),
+    z(Object.assign(grave(1), { name: '墓地（相手）', x: 10, y: 260 })),
+    z(Object.assign(extra(1), { name: 'EXデッキ（相手）', x: 430, y: 260 })),
   );
-  for (let i = 0; i < 5; i++) zones.push(z({ type: 'slot', name: `メイン${5 - i}（相手）`, x: 80 + i * 70, y: 160, side: 1 }));
+  for (let i = 0; i < 5; i++) zones.push(z(Object.assign({}, spell, { name: `魔罠${5 - i}（相手）`, x: 80 + i * 70, y: 150, side: 1 })));
+  for (let i = 0; i < 5; i++) zones.push(z({ type: 'slot', name: `メイン${5 - i}（相手）`, x: 80 + i * 70, y: 260, side: 1 }));
   return zones;
 }
 
@@ -254,8 +258,8 @@ const PRESETS = {
   ygo: { name: '遊戯王風', build() {
     const all = defaultZones();
     const band = (f, top) => all.filter(f).map(z => Object.assign(z, { y: z.y - top }));
-    return { W: 500, opp: { h: 270, zones: band(z => z.side === 1, 0) },
-      mid: { h: 100, zones: band(z => z.side === BOTH, 270) }, mine: { h: 280, zones: band(z => z.side === 0, 370) } };
+    return { W: 500, opp: { h: 370, zones: band(z => z.side === 1, 0) },
+      mid: { h: 100, zones: band(z => z.side === BOTH, 370) }, mine: { h: 340, zones: band(z => z.side === 0, 470) } };
   } },
   ygodm: { name: '遊戯王＋シールド・マナ', build() {
     // This side's half (500 x 425): the 遊戯王 field, then shields, mana and the hand.
