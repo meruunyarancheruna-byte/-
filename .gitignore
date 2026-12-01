@@ -1,0 +1,6 @@
+# Keep card images and test pictures out of this public repository.
+*.png
+*.jpg
+*.jpeg
+*.webp
+*.gif
