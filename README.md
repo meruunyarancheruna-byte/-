@@ -14,7 +14,7 @@ Open `index.html` in a browser (Chrome or Edge recommended). No build step or se
 - **Deleting cards**: from a card's menu, このカードを削除 deletes that card, and 「…」のカードをすべて削除 empties its zone (for a pile, use the pile's menu). 元に戻す brings them back. Images of deleted cards are removed from the browser's storage once nothing refers to them (they are kept while you can still undo).
 - **Changing the layout** keeps the cards: each card moves to the zone with the same name on the same side, or to that side's deck.
 - **Board editor**: add, move, resize, rename and recolor zones. Three zone types:
-  - Slot: holds a card, with cards stacked underneath (5 per side in the default layouts). The default layout (500 x 650, the same on PCs and phones) has, per side, 山札, 墓地, EXデッキ (face down, beside メイン1), 手札 and メイン1-5, plus two EXモンスターゾーン slots in the middle used by both players. 盤面編集 → 初期レイアウトに戻す switches to it
+  - Slot: holds a card, with cards stacked underneath (5 per side in the default layouts). The default layout (530 x 702, the same on PCs and phones; the presets leave a clear gap between zones) has, per side, 山札, 墓地, EXデッキ (face down, beside メイン1), 手札 and メイン1-5, plus two EXモンスターゾーン slots in the middle used by both players. 盤面編集 → 初期レイアウトに戻す switches to it
   - Pile: a stack showing only its top card (deck, discard and so on)
   - Spread: cards laid out side by side (hand and so on)
 - **Duel Masters decks**: in the import dialog, デュエマのデッキ adds a deck made on the デュエマ一人回し page, or a text list (`枚数 カード名`, with `[超次元]` / `[超GR]`), to your side or the opponent's: the main deck to 山札, the rest to 超次元 / 超GR. Cards show their name with the civilisation colour, and their text in the details panel, when the card data has been loaded on the デュエマ一人回し page; card images set on that page are used too.
@@ -58,6 +58,7 @@ Open `index.html` in a browser (Chrome or Edge recommended). No build step or se
 - The default layout is portrait and fits phones and PCs alike. Switching the layout keeps the cards (see Changing the layout).
 - Drag with your finger to move a card, long-press for the menu, and double-tap to flip a card.
 - Swiping on an empty part of the board (no zone or card under the finger) scrolls the page; on zones and cards a swipe moves cards.
+- The toolbar stays at the top of the screen. On phones, ↑ 盤面 goes back to the board and ↓ 設定・情報 goes to the panel below it (layout settings and card details).
 - Press ↻ 更新 in the toolbar, or pull down from the toolbar or the panel below the board, to reload the page (it also works when the page is opened from the home screen). Pulls that start on a zone or card move cards instead; pulls from an empty part of the board reload too. While you are recording, or hosting a room, it asks first.
 - The toolbar is one row; swipe it sideways to reach the other buttons.
 - The phone needs to open the page from a web address, so the files must be hosted somewhere (for example GitHub Pages).

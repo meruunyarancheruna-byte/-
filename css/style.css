@@ -46,6 +46,9 @@ input[type="color"] { padding: 0; width: 48px; height: 30px; }
   padding: 8px 12px;
   background: var(--panel);
   border-bottom: 1px solid var(--line);
+  position: sticky;   /* stays on screen, so ↑ 盤面 can be pressed from further down */
+  top: 0;
+  z-index: 100;
 }
 .group { display: flex; flex-wrap: wrap; gap: 6px; }
 .seggroup { gap: 0; }
@@ -598,3 +601,7 @@ button:disabled:hover { border-color: var(--line); }
 
 /* zones and cards keep every touch for dragging, tapping and long-pressing */
 #board .zone, #board .card, #board .handle { touch-action: none; }
+
+/* ↑ 盤面 / ↓ 設定・カード情報: only where the panel is below the board */
+#side { scroll-margin-top: 64px; }
+@media (min-width: 801px) { .toolbar .jump { display: none; } }

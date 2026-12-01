@@ -2,7 +2,6 @@
 // Generic card table: configurable zones, drag-and-drop cards, undo, record/replay.
 
 const PC_SIZE = [1000, 820];     // board size of saves made before the size was stored
-const DEFAULT_SIZE = [500, 650];  // the default layout, for PCs and phones
 const BOTH = 2;                  // zone side value: used by both players
 const CW = 60, CH = 86;      // card size in board units
 const SNAP = 10;
@@ -277,14 +276,36 @@ const PRESETS = {
   } },
 };
 
+// Room between zones: positions are spread out (sizes kept, so cards still fit); spreads
+// (hands, shields, mana) also get wider so they keep reaching their neighbours.
+const SPACE_X = 1.06, SPACE_Y = 1.08;
+function spaced(L) {
+  const band = b => {
+    b.h = Math.round(b.h * SPACE_Y);
+    for (const z of b.zones) {
+      const right = z.x + z.w;
+      z.x = Math.round(z.x * SPACE_X);
+      if (z.type === 'spread') z.w = Math.round(right * SPACE_X) - z.x - 4;   // keep a clear gap on its right too
+      z.y = Math.round(z.y * SPACE_Y);
+    }
+  };
+  [L.opp, L.mid, L.mine].forEach(band);
+  L.W = Math.round(L.W * SPACE_X);
+  return L;
+}
+
+// The layout a new board starts with: 遊戯王風 on both sides.
 function defaultLayout() {
-  return { bw: DEFAULT_SIZE[0], bh: DEFAULT_SIZE[1], zones: defaultZones() };
+  const L = spaced(PRESETS.ygo.build());
+  L.mid.zones.forEach(z => { z.y += L.opp.h; });
+  L.mine.zones.forEach(z => { z.y += L.opp.h + L.mid.h; });
+  return { bw: L.W, bh: L.opp.h + L.mid.h + L.mine.h, zones: L.opp.zones.concat(L.mid.zones, L.mine.zones) };
 }
 
 // Puts a preset on the board: on both sides, or on one side only (the other side's zones and
 // cards stay, and the board grows or shrinks to fit).
 function applyPreset(key, scope) {
-  const L = PRESETS[key].build();
+  const L = spaced(PRESETS[key].build());
   const shift = (zones, dy) => zones.forEach(z => { z.y += dy; });
   let zones, W = L.W, H;
   if (scope === 'both') {
@@ -1219,8 +1240,9 @@ document.querySelectorAll('[data-add]').forEach(b => {
 // Changes the board size. Growing taller moves this side's zones down, so the new room
 // is in the middle between the two sides. Zones are kept inside the board.
 function resizeBoard(nw, nh) {
-  nw = clamp(snap(+nw || boardW(S)), 300, 3000);
-  nh = clamp(snap(+nh || boardH(S)), 300, 3000);
+  // Whole units, not rounded to tens: the default boards are not multiples of 10.
+  nw = clamp(Math.round(+nw || boardW(S)), 300, 3000);
+  nh = clamp(Math.round(+nh || boardH(S)), 300, 3000);
   if (nw === boardW(S) && nh === boardH(S)) return renderSide();
   act('盤面の大きさ', () => {
     const dy = nh - boardH(S);
@@ -1364,6 +1386,8 @@ function setMode(m) {
 $('#modePlay').onclick = () => setMode('play');
 $('#modeEdit').onclick = () => { if (!replay) setMode('edit'); };
 $('#btnUndo').onclick = undo;
+$('#btnToBoard').onclick = () => window.scrollTo({ top: 0, behavior: 'smooth' });
+$('#btnToSide').onclick = () => $('#side').scrollIntoView({ behavior: 'smooth', block: 'start' });
 $('#btnRedo').onclick = redo;
 
 $('#btnReset').onclick = () => {
