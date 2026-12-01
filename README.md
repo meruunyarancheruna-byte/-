@@ -8,7 +8,7 @@ Open `index.html` in a browser (Chrome or Edge recommended). No build step or se
 
 ## Features
 
-- **Import cards from an image**: choose a deck-list image and the cards are found and cut out one by one automatically. Cards split into blocks by headings (for example main deck / extra deck / side deck) become separate groups, and you choose where each group goes (all go to your deck by default). Click a card to leave it out. The deck is shuffled after adding (can be turned off).
+- **Import cards from an image**: choose a deck-list image and the cards are found and cut out one by one automatically. Cards split into blocks by headings (for example main deck / extra deck / side deck) become separate groups, and you choose where each group goes, or 取り込まない to leave it out. By default the groups go to your deck, except that with three groups (main / extra / side deck) the third is left out. The choices are remembered for the next import. Click a card to leave it out. The deck is shuffled after adding (can be turned off).
   - Automatic detection expects cards of the same size in a grid on a plain background. If it does not find the cards, switch to 手動で指定: drag to select the area, set the rows, columns and gaps, and cut it into cards. Blank cells are skipped automatically.
 - **Play**: drag cards between zones, flip them (double-click), turn them sideways, add counters, draw from and shuffle piles, and look through a pile.
 - **Deleting cards**: from a card's menu, このカードを削除 deletes that card, and 「…」のカードをすべて削除 empties its zone (for a pile, use the pile's menu). 元に戻す brings them back. Images of deleted cards are removed from the browser's storage once nothing refers to them (they are kept while you can still undo).

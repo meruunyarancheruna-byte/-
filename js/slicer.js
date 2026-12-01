@@ -13,6 +13,34 @@ const Slicer = (() => {
   const target = $('#slTarget');
   const info = $('#slInfo');
   const GROUP_COLORS = ['#ffd84f', '#4fd1ff', '#ff6bd6', '#7dff6b', '#ffa04f'];
+  const SKIP = 'skip';                               // a group's destination: do not import it
+  const MEMORY_KEY = 'cardtable-import-targets';     // last destination of each group, by zone name
+
+  function remembered() {
+    try { return JSON.parse(localStorage.getItem(MEMORY_KEY)) || []; } catch (e) { return []; }
+  }
+  function remember() {
+    const names = groups.map(g => {
+      if (g.target === SKIP) return SKIP;
+      const z = App.zones().find(o => o.id === g.target);
+      return z ? z.name : null;
+    });
+    try { localStorage.setItem(MEMORY_KEY, JSON.stringify(names)); } catch (e) { /* not saved: fine */ }
+  }
+
+  // Where a group goes when nothing has been chosen yet: what was chosen last time, else the
+  // deck; with three groups (main / extra / side deck) the third is not imported.
+  function defaultTarget(i) {
+    const was = remembered()[i];
+    if (was === SKIP) return SKIP;
+    if (was) {
+      const side = App.mySide();
+      const z = App.zones().find(o => o.name === was && o.side === side) || App.zones().find(o => o.name === was);
+      if (z) return z.id;
+    }
+    if (i === 2 && groups.length === 3) return SKIP;
+    return null;   // zoneOptions picks the deck
+  }
 
   let img = null;
   let ds = 1;                 // display scale (canvas px per image px)
@@ -107,6 +135,11 @@ const Slicer = (() => {
         ctx.stroke();
         continue;
       }
+      if (group >= 0 && groups[group].target === SKIP) {
+        ctx.fillStyle = 'rgba(0,0,0,0.6)';
+        ctx.fillRect(x, y, w, h);
+        continue;
+      }
       const n = copies.get(key) || 1;
       count += n;
       if (group >= 0) perGroup[group] += n;
@@ -129,7 +162,9 @@ const Slicer = (() => {
       ctx.lineWidth = 2;
       ctx.strokeRect(v.x * ds, v.y * ds, v.w * ds, v.h * ds);
     } else {
-      document.querySelectorAll('#slGroups .slgcount').forEach((el, i) => { el.textContent = `${perGroup[i] || 0}枚`; });
+      document.querySelectorAll('#slGroups .slgcount').forEach((el, i) => {
+        el.textContent = groups[i] && groups[i].target === SKIP ? '—' : `${perGroup[i] || 0}枚`;
+      });
     }
     info.textContent = `${count}枚を切り出します`;
   }
@@ -141,12 +176,18 @@ const Slicer = (() => {
     draw();
   }
 
-  function zoneOptions(sel, value) {
+  function zoneOptions(sel, value, allowSkip) {
     sel.textContent = '';
     for (const z of App.zones()) {
       const o = document.createElement('option');
       o.value = z.id;
       o.textContent = zn(z);
+      sel.append(o);
+    }
+    if (allowSkip) {
+      const o = document.createElement('option');
+      o.value = SKIP;
+      o.textContent = '取り込まない';
       sel.append(o);
     }
     if (value && [...sel.options].some(o => o.value === value)) sel.value = value;
@@ -180,9 +221,9 @@ const Slicer = (() => {
       cnt.className = 'slgcount';
       const sel = document.createElement('select');
       sel.setAttribute('aria-label', `まとまり${i + 1}の追加先`);
-      zoneOptions(sel, g.target);
+      zoneOptions(sel, g.target || defaultTarget(i), true);
       g.target = sel.value;
-      sel.onchange = () => { g.target = sel.value; };
+      sel.onchange = () => { g.target = sel.value; remember(); draw(); };
       const arrow = document.createElement('span');
       arrow.textContent = '→';
       row.append(sw, name, cnt, arrow, sel);
@@ -301,7 +342,7 @@ const Slicer = (() => {
     for (const { key, rect: R, group } of cells()) {
       if (excluded(key) || R.w < 2 || R.h < 2) continue;
       const zid = group >= 0 ? groups[group].target : target.value;
-      if (!zid) continue;
+      if (!zid || zid === SKIP) continue;
       if (!byTarget.has(zid)) byTarget.set(zid, []);
       byTarget.get(zid).push({ url: cutCell(R), copies: copies.get(key) || 1 });
     }
