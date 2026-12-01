@@ -41,8 +41,10 @@ Open `index.html` in a browser (Chrome or Edge recommended). No build step or se
 - **Hidden hands**: during a match, cards in a secret zone are shown face down to everyone except the player on that side. By default the hands (spread zones) are secret; change this per zone in 盤面編集 (対戦中、持ち主以外には裏向きで見せる). The names, memos and images of cards a player cannot see are not sent to them.
 - **Spectators** see the room host's view live (the opponent's hand stays hidden) and cannot change anything. A second person who tries to join as the opponent joins as a spectator.
 - The room host's board is the real one: it is saved on the host's device, recordings made by the host include the opponent's actions, and the host keeps layout editing, reset and data import. The opponent's own saved board is set aside while they play and comes back when they leave.
-- The connection is made browser to browser with WebRTC through [PeerJS](https://peerjs.com/), loaded from cdn.jsdelivr.net. Only the connection setup goes through the free public PeerJS server, which has no uptime guarantee. Some networks (often mobile data) block direct connections; Wi-Fi works more reliably.
-- Everything stops when the host closes the page or the phone locks its screen.
+- Rooms go through Firebase Realtime Database (project `duelsimulator-77592`, free Spark plan), with anonymous sign-in. The room host writes one view for the opponent and one for spectators; the opponent sends only what changed. The room is deleted when the host closes the page.
+- The security rules are in `database.rules.json`. They must be published in the Firebase console (Realtime Database → Rules) whenever they change. They let only the host change the board, let only the opponent and the host read the opponent's view, and do not let anyone list rooms. Anyone who knows a room code can watch it.
+- The Firebase settings in `js/firebase-config.js` are meant to be public; the rules protect the data.
+- The free plan has usage limits (stored data, downloads, connections). When they run out, rooms stop working until the next period; nothing is charged on the free plan.
 - This is not a secure game server: the room host's browser holds every card, so the host could look at the opponent's hidden cards with developer tools.
 
 ## Using it on a phone

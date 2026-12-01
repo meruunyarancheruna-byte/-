@@ -401,7 +401,8 @@ const Watch = (() => {
     if (me.ref && me.role === 'player' && me.connected) {
       const seat = me.ref.child('meta/player');
       seat.onDisconnect().cancel();
-      seat.transaction(cur => (cur === uid ? null : undefined)).catch(() => {});
+      // The rules only let us clear the seat while it is ours.
+      seat.remove().catch(() => {});
     }
     document.body.classList.remove('watching', 'guest');
     $('#watchBar').hidden = true;
