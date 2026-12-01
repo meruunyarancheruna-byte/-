@@ -31,6 +31,10 @@ const Store = (() => {
     try { await run('readwrite', s => s.put(data, id)); } catch (e) { console.warn('image save failed', e); }
   }
 
+  async function deleteImage(id) {
+    try { await run('readwrite', s => s.delete(id)); } catch (e) { console.warn(e); }
+  }
+
   async function clearImages() {
     try { await run('readwrite', s => s.clear()); } catch (e) { console.warn(e); }
   }
@@ -65,7 +69,7 @@ const Store = (() => {
   }
 
   return {
-    putImage, clearImages, allImages,
+    putImage, deleteImage, clearImages, allImages,
     loadState: () => readJSON(STATE_KEY),
     saveState: s => writeJSON(STATE_KEY, s),
     loadReplay: () => readJSON(REPLAY_KEY),

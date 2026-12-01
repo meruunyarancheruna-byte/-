@@ -11,8 +11,10 @@ Open `index.html` in a browser (Chrome or Edge recommended). No build step or se
 - **Import cards from an image**: choose a deck-list image and the cards are found and cut out one by one automatically. Cards split into blocks by headings (for example main deck / extra deck / side deck) become separate groups, and you choose where each group goes (all go to your deck by default). Click a card to leave it out. The deck is shuffled after adding (can be turned off).
   - Automatic detection expects cards of the same size in a grid on a plain background. If it does not find the cards, switch to 手動で指定: drag to select the area, set the rows, columns and gaps, and cut it into cards. Blank cells are skipped automatically.
 - **Play**: drag cards between zones, flip them (double-click), turn them sideways, add counters, draw from and shuffle piles, and look through a pile.
+- **Deleting cards**: from a card's menu, このカードを削除 deletes that card, and 「…」のカードをすべて削除 empties its zone (for a pile, use the pile's menu). 元に戻す brings them back. Images of deleted cards are removed from the browser's storage once nothing refers to them (they are kept while you can still undo).
+- **Changing the layout** keeps the cards: each card moves to the zone with the same name on the same side, or to that side's deck.
 - **Board editor**: add, move, resize, rename and recolor zones. Three zone types:
-  - Slot: holds a card, with cards stacked underneath
+  - Slot: holds a card, with cards stacked underneath (5 per side in the default layouts)
   - Pile: a stack showing only its top card (deck, discard and so on)
   - Spread: cards laid out side by side (hand and so on)
 - **Copies**: in the image import, switch the click action to "枚数を増やす" (or Shift+click a cell) to add 2 or 3 copies of a card.

@@ -188,11 +188,11 @@ function mirrorOf(zones) {
 
 function phoneZones() {
   const z = (p) => makeZone(Object.assign({ h: 100 }, p));
-  const hand = z({ type: 'spread', name: '手札', x: 10, y: 370, w: 320, color: '#4a3b6b' });
-  const deck = z({ type: 'pile', name: '山札', x: 340, y: 370, w: 90, color: '#2f5a4a', drawTo: hand.id });
-  const discard = z({ type: 'pile', name: '捨て札', x: 340, y: 260, w: 90, face: 'up', color: '#5a3a2f' });
+  const hand = z({ type: 'spread', name: '手札', x: 8, y: 370, w: 326, color: '#4a3b6b' });
+  const deck = z({ type: 'pile', name: '山札', x: 344, y: 370, w: 88, color: '#2f5a4a', drawTo: hand.id });
+  const discard = z({ type: 'pile', name: '捨て札', x: 344, y: 260, w: 88, face: 'up', color: '#5a3a2f' });
   const zones = [hand, deck, discard];
-  for (let i = 0; i < 4; i++) zones.push(z({ type: 'slot', name: '場' + (i + 1), x: 10 + i * 80, y: 260, w: 70 }));
+  for (let i = 0; i < 5; i++) zones.push(z({ type: 'slot', name: '場' + (i + 1), x: 8 + i * 66, y: 260, w: 62 }));
   return zones;
 }
 
@@ -212,8 +212,8 @@ function defaultZones() {
   const deck = makeZone({ type: 'pile', name: '山札', x: 820, y: 560, color: '#2f5a4a', drawTo: hand.id });
   const discard = makeZone({ type: 'pile', name: '捨て札', x: 820, y: 440, face: 'up', color: '#5a3a2f' });
   const zones = [hand, deck, discard];
-  for (let i = 0; i < 4; i++) {
-    zones.push(makeZone({ type: 'slot', name: '場' + (i + 1), x: 250 + i * 100, y: 460 }));
+  for (let i = 0; i < 5; i++) {
+    zones.push(makeZone({ type: 'slot', name: '場' + (i + 1), x: 200 + i * 100, y: 460 }));
   }
   return zones;
 }
@@ -674,17 +674,36 @@ function openMenu(items, x, y) {
 
 function closeMenu() { $('#menu').hidden = true; }
 
+// Where a card can be moved: this screen's own side first.
 function moveItems(cid, fromZid) {
-  const items = [{ header: '移動' }];
-  for (const z of S.zones) {
+  const items = [{ header: '移動先' }];
+  const mine = viewSide() || 0;
+  const zones = S.zones.filter(z => z.side === mine).concat(S.zones.filter(z => z.side !== mine));
+  for (const z of zones) {
     if (z.type === 'pile') {
       items.push({ label: `${zn(z)}の上へ`, fn: () => act(moveLabel(cid, z), () => moveCard(cid, z.id)) });
-      items.push({ label: `${zn(z)}の下へ`, fn: () => act(moveLabel(cid, z) + '（下）', () => moveCard(cid, z.id, 0)) });
+      if (z.face === 'down') items.push({ label: `${zn(z)}の下へ`, fn: () => act(moveLabel(cid, z) + '（下）', () => moveCard(cid, z.id, 0)) });
     } else if (z.id !== fromZid) {
       items.push({ label: `${zn(z)}へ`, fn: () => act(moveLabel(cid, z), () => moveCard(cid, z.id)) });
     }
   }
   return items;
+}
+
+function deleteCards(ids) {
+  for (const cid of ids) {
+    const l = locate(cid);
+    if (l) S.piles[l.zid].splice(l.i, 1);
+    delete S.cards[cid];
+  }
+}
+
+// Removes every card in a zone, after asking.
+function clearZone(z) {
+  const n = pileOf(z.id).length;
+  if (!n || !confirm(`「${zn(z)}」のカード${n}枚を削除します。よろしいですか？（「元に戻す」で戻せます）`)) return;
+  act(`すべて削除: ${z.name}（${n}枚）`, () => deleteCards(pileOf(z.id).slice()));
+  cleanImages();
 }
 
 function pileItems(z) {
@@ -697,6 +716,7 @@ function pileItems(z) {
     items.push({ label: '中身を見る', fn: () => openPileView(z.id) });
     items.push({ label: 'すべて裏向きにする', fn: () => act('裏向き', () => pileOf(z.id).forEach(id => { S.cards[id].faceUp = false; })) });
     items.push({ label: 'すべて表向きにする', fn: () => act('表向き', () => pileOf(z.id).forEach(id => { S.cards[id].faceUp = true; })) });
+    items.push({ label: `この山のカードをすべて削除（${n}枚）`, danger: true, fn: () => clearZone(z) });
   }
   return items;
 }
@@ -720,16 +740,17 @@ function cardMenu(cid, x, y) {
     { label: c.faceUp ? '裏向きにする' : '表向きにする', fn: () => upd('表裏', o => { o.faceUp = !o.faceUp; }) },
     { label: c.rot ? '縦向きにする' : '横向きにする', fn: () => upd('縦横', o => { o.rot = !o.rot; }) },
     { label: `カウンター +1（${c.counter || 0}）`, fn: () => upd('カウンター', o => { o.counter = (o.counter || 0) + 1; }) },
-    { label: 'カウンター −1', fn: () => upd('カウンター', o => { o.counter = Math.max(0, (o.counter || 0) - 1); }) },
   ];
+  if (c.counter) items.push({ label: 'カウンター −1', fn: () => upd('カウンター', o => { o.counter = Math.max(0, (o.counter || 0) - 1); }) });
   if (seen) items.push({ label: '詳細・名前とメモ', fn: () => { showPreview(cid); $('#ciName').focus(); } });
   if (hasMarks()) items.push({ label: 'すべてのマークを外す', fn: clearMarks });
+  items.push({ sep: true });
+  items.push({ label: '移動…', fn: () => setTimeout(() => openMenu(moveItems(cid, z.id), x, y), 0) });
+  items.push({ label: 'このカードを削除', danger: true, fn: () => { act(`削除: ${nm}`, () => deleteCards([cid])); cleanImages(); } });
+  if (z.type !== 'pile' && pileOf(z.id).length > 1) {
+    items.push({ label: `「${zn(z)}」のカードをすべて削除`, danger: true, fn: () => clearZone(z) });
+  }
   if (z.type === 'pile' && loc.i === pileOf(z.id).length - 1) items.push({ sep: true }, ...pileItems(z));
-  items.push(...moveItems(cid, z.id));
-  items.push({ sep: true }, {
-    label: 'このカードを削除', danger: true,
-    fn: () => act('削除', () => { S.piles[loc.zid].splice(locate(cid).i, 1); delete S.cards[cid]; }),
-  });
   openMenu(items, x, y);
 }
 
@@ -767,7 +788,8 @@ function openContext(cid, zid, x, y) {
   if (cid) return cardMenu(cid, x, y);
   const z = zid && zoneById(zid);
   const items = z && z.type === 'pile' ? pileItems(z) : [];
-  if (z) items.push({ sep: true }, { label: `トークンを置く（${z.name}）`, fn: () => addToken(z.id) });
+  if (z) items.push({ sep: true }, { label: `トークンを置く（${zn(z)}）`, fn: () => addToken(z.id) });
+  if (z && z.type !== 'pile' && pileOf(z.id).length) items.push({ label: `「${zn(z)}」のカードをすべて削除`, danger: true, fn: () => clearZone(z) });
   if (hasMarks()) items.push({ sep: true }, { label: 'すべてのマークを外す', fn: clearMarks });
   if (items.length && items[0].sep) items.shift();
   if (items.length) openMenu(items, x, y);
@@ -1007,17 +1029,46 @@ $('#mirror').onclick = () => {
   });
 };
 
+// Replaces the layout. Cards move to the zone with the same name on the same side;
+// cards with no such zone go to that side's deck.
 function replaceZones(zones, bw, bh) {
   const n = Object.keys(S.cards).length;
-  if (n && !confirm(`レイアウトを置き換えると、盤面のカード${n}枚はすべて削除されます。よろしいですか？`)) return;
+  if (n && !confirm(`レイアウトを置き換えます。カード${n}枚は、同じ名前の場所（なければ山札）に移します。よろしいですか？`)) return;
   act('レイアウト変更', () => {
+    const fallback = side => zones.find(z => z.side === side && z.type === 'pile' && z.face === 'down') ||
+      zones.find(z => z.side === side) || zones[0];
+    const piles = {};
+    for (const old of S.zones) {
+      const ids = S.piles[old.id] || [];
+      if (!ids.length) continue;
+      const to = zones.find(z => z.side === old.side && z.name === old.name) || fallback(old.side);
+      if (!to) { ids.forEach(id => delete S.cards[id]); continue; }
+      (piles[to.id] || (piles[to.id] = [])).push(...ids);
+      for (const id of ids) if (S.cards[id].home === old.id) S.cards[id].home = to.id;
+    }
     S.zones = zones;
     S.bw = bw || PC_SIZE[0];
     S.bh = bh || PC_SIZE[1];
-    S.cards = {};
-    S.piles = {};
+    S.piles = piles;
     selZone = null;
   });
+}
+
+// Deletes stored card images that nothing refers to any more (the board, undo/redo, the replay).
+function cleanImages() {
+  if (watch) return;   // while in someone else's room, the board here is not ours
+  const used = new Set();
+  const scan = text => { for (const m of text.matchAll(/"img":"([^"]+)"/g)) used.add(m[1]); };
+  scan(JSON.stringify(S));
+  undoStack.forEach(scan);
+  redoStack.forEach(scan);
+  if (lastReplay) scan(JSON.stringify(lastReplay));
+  if (rec) scan(JSON.stringify(rec.frames));
+  for (const id of Object.keys(IMG)) {
+    if (used.has(id)) continue;
+    delete IMG[id];
+    Store.deleteImage(id);
+  }
 }
 
 $('#layoutDefault').onclick = () => { const l = defaultLayout(false); replaceZones(l.zones, l.bw, l.bh); };
@@ -1355,4 +1406,5 @@ const App = {
   fit();
   render();
   renderSide();
+  cleanImages();   // images left over from cards deleted earlier
 })();

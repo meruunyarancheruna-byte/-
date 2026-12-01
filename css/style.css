@@ -225,6 +225,8 @@ hr { border: 0; border-top: 1px solid var(--line); margin: 12px 0; }
   color: #fff;
   padding: 8px 16px;
   border-radius: 20px;
+  pointer-events: none;   /* never block the button underneath */
+  max-width: calc(100vw - 32px);
 }
 
 #replayBar {
@@ -335,8 +337,8 @@ hr { border: 0; border-top: 1px solid var(--line); margin: 12px 0; }
 
 /* bigger touch targets for fingers */
 @media (pointer: coarse) {
-  #menu { min-width: 220px; }
-  #menu button { padding: 11px 14px; font-size: 15px; }
+  #menu { min-width: 220px; max-height: calc(100vh - 16px); max-height: calc(100dvh - 16px); }
+  #menu button { padding: 9px 14px; font-size: 15px; }
   #historyList li { padding: 8px 10px; font-size: 13px; }
   input, select, textarea { font-size: 16px; } /* stops iOS from zooming in on focus */
 }
