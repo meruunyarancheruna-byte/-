@@ -27,8 +27,18 @@ Open `index.html` in a browser (Chrome or Edge recommended). No build step or se
 
 ## Not supported
 
-- Online play and share URLs: there is no server, so use the data export to pass a board and replay to someone else.
+- Playing together (both people moving cards) is not supported yet; only spectating is.
+- Saved share URLs: a replay cannot be opened later from a link. Use the data export to pass a board and replay to someone else.
 - Card recognition and card databases: card names are typed by hand.
+
+## Spectating
+
+- Press 観戦 → 観戦ルームを作る to get a 6-character code and a URL. Anyone who opens the URL, or enters the code under ほかの人の盤面を見る, sees your board live. They cannot change it.
+- Viewers see card moves, marks, the activation flash, captions, and your replay when you play one.
+- Face-up cards (including your hand) are visible to viewers. Images of face-down cards are not sent.
+- Viewers keep their own board saved and untouched while watching.
+- The connection is made browser to browser with WebRTC through [PeerJS](https://peerjs.com/), loaded from cdn.jsdelivr.net. Only the connection setup goes through the free public PeerJS server, which has no uptime guarantee. Some networks (often mobile data) block direct connections; Wi-Fi works more reliably.
+- Spectating stops when the host closes the page or the phone locks its screen.
 
 ## Using it on a phone
 

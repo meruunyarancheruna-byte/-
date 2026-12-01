@@ -23,6 +23,7 @@
     <button id="btnReplay">リプレイ</button>
     <button id="btnReset">初期位置に戻す</button>
     <button id="btnData">データ</button>
+    <button id="btnWatch">観戦</button>
   </div>
 </header>
 
@@ -108,6 +109,43 @@
   <button data-rp="close">終了</button>
 </div>
 
+<div id="watchBar" hidden>
+  <span id="wbInfo"></span>
+  <button id="wbLeave">観戦をやめる</button>
+</div>
+
+<div id="watchDlg" class="overlay" hidden>
+  <div class="dlg">
+    <h2>観戦</h2>
+    <h3>自分の盤面を見てもらう</h3>
+    <div id="wHostOff">
+      <p class="note">ルームを作ると、コードかURLを知っている人があなたの盤面をリアルタイムで見られます。見る人は操作できません。</p>
+      <div class="btnrow"><button id="wStart" class="primary">観戦ルームを作る</button></div>
+    </div>
+    <div id="wHostOn" hidden>
+      <div class="wcode" id="wCode"></div>
+      <p class="note" id="wCount"></p>
+      <div class="btnrow">
+        <input id="wUrl" readonly aria-label="観戦用のURL">
+      </div>
+      <div class="btnrow">
+        <button id="wCopy">URLをコピー</button>
+        <button id="wShare">共有…</button>
+        <button id="wStop" class="danger">ルームを閉じる</button>
+      </div>
+      <p class="note">このページを閉じたり、スマホの画面を消したりすると、観戦が止まります。手札など表向きのカードは見る人にも見えます。裏向きのカードの画像は送りません。</p>
+    </div>
+    <hr>
+    <h3>ほかの人の盤面を見る</h3>
+    <div class="btnrow">
+      <input id="wJoinCode" placeholder="コード（6文字）" autocomplete="off" autocapitalize="off" aria-label="ルームのコード">
+      <button id="wJoin" class="primary">観戦する</button>
+    </div>
+    <p class="note">観戦しているあいだ、自分の盤面はそのまま保存されています。</p>
+    <div class="btnrow end"><button id="wClose">閉じる</button></div>
+  </div>
+</div>
+
 <div id="menu" hidden></div>
 <div id="banner" hidden></div>
 <div id="toast" hidden></div>
@@ -177,8 +215,10 @@
 
 <input id="filePick" type="file" accept=".json,application/json" hidden>
 
+<script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.5/dist/peerjs.min.js"></script>
 <script src="js/store.js"></script>
 <script src="js/app.js"></script>
 <script src="js/slicer.js"></script>
+<script src="js/watch.js"></script>
 </body>
 </html>

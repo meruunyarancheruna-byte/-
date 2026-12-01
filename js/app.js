@@ -27,6 +27,7 @@ let redoStack = [];
 let rec = null;          // { frames: [{label, state, fx?, banner?, dur?}] } while recording
 let lastReplay = null;   // frames of the last recording
 let replay = null;       // { frames, i, timer } while replaying
+let watch = null;        // { code, state, status } while watching someone else's board (js/watch.js)
 let scale = 1;
 let previewCid = null;
 let skipAnim = false;    // skip the move animation for the next render (after a drag)
@@ -35,6 +36,10 @@ const STEP_MS = 700;     // base time per replay step
 
 // ---------- state helpers ----------
 const zoneById = id => S.zones.find(z => z.id === id);
+const EMPTY_STATE = { zones: [], cards: {}, piles: {} };
+// The state on screen: the watched board, the replay frame, or our own board.
+const curState = () => (watch ? watch.state || EMPTY_STATE : replay ? replay.frames[replay.i].state : S);
+const hook = (name, ...args) => { if (typeof Watch !== 'undefined') Watch[name](...args); };
 const pileOf = zid => S.piles[zid] || (S.piles[zid] = []);
 
 function locate(cid) {
@@ -164,7 +169,7 @@ function act(label, fn) {
 }
 
 function undo() {
-  if (replay) return;
+  if (replay || watch) return;
   const s = undoStack.pop();
   if (!s) return toast('これ以上は戻せません');
   redoStack.push(JSON.stringify(S));
@@ -174,7 +179,7 @@ function undo() {
 }
 
 function redo() {
-  if (replay) return;
+  if (replay || watch) return;
   const s = redoStack.pop();
   if (!s) return toast('やり直せる操作がありません');
   undoStack.push(JSON.stringify(S));
@@ -196,6 +201,7 @@ function flash(cid) {
   void el.offsetWidth;
   el.classList.add('fx');
   setTimeout(() => el.classList.remove('fx'), 900);
+  hook('fx', cid);
 }
 
 function showBanner(text) {
@@ -207,6 +213,7 @@ function showBanner(text) {
   b.classList.add('show');
   clearTimeout(showBanner.t);
   showBanner.t = setTimeout(() => { b.hidden = true; }, 1400 / speed);
+  hook('banner', text);
 }
 
 const cardName = c => c.name || (c.token ? 'トークン' : 'カード');
@@ -276,7 +283,7 @@ function cardEl(c, x, y, z, n) {
 }
 
 function render() {
-  const st = replay ? replay.frames[replay.i].state : S;
+  const st = curState();
   const prev = {};
   if (!skipAnim) {
     board.querySelectorAll('.card').forEach(el => {
@@ -319,14 +326,15 @@ function render() {
     el.animate([{ translate: `${dx}px ${dy}px` }, { translate: '0 0' }], { duration: dur, easing: 'ease-out' })
       .finished.then(() => { el.style.zIndex = ''; }, () => {});
   });
+  hook('onRender');
 }
 
 function fit() {
   const wrap = $('#boardWrap');
   const w = wrap.clientWidth - 8;
   const top = wrap.getBoundingClientRect().top;
-  const h = window.innerHeight - top - (replay ? 60 : 8);
-  const st = replay ? replay.frames[replay.i].state : S;
+  const h = window.innerHeight - top - (replay || watch ? 60 : 8);
+  const st = curState();
   const BW = boardW(st), BH = boardH(st);
   board.style.width = BW + 'px';
   board.style.height = BH + 'px';
@@ -357,7 +365,7 @@ function renderSide() {
   $('#playPanel').hidden = mode !== 'play';
   $('#editPanel').hidden = mode !== 'edit';
   $('#historyPanel').hidden = !replay;
-  $('#playPanel .help').hidden = !!replay;
+  $('#playPanel .help').hidden = !!(replay || watch);
   if (mode === 'edit') renderZoneForm();
   renderPreview();
   if (replay) renderHistory();
@@ -369,10 +377,11 @@ function showPreview(cid) {
 }
 
 function renderPreview() {
-  const st = replay ? replay.frames[replay.i].state : S;
+  const st = curState();
   const pv = $('#preview');
   const info = $('#cardInfo');
-  const c = previewCid && st.cards[previewCid];
+  let c = previewCid && st.cards[previewCid];
+  if (c && watch && !c.faceUp) c = null;   // viewers must not see face-down cards
   pv.textContent = '';
   if (!c) {
     pv.classList.add('empty');
@@ -395,7 +404,7 @@ function renderPreview() {
   const name = $('#ciName'), memo = $('#ciMemo');
   if (document.activeElement !== name) name.value = c.name || '';
   if (document.activeElement !== memo) memo.value = c.memo || '';
-  name.disabled = memo.disabled = !!replay;
+  name.disabled = memo.disabled = !!(replay || watch);
 }
 
 function editCardInfo(key, value) {
@@ -664,7 +673,7 @@ let ghost = null;
 let lastTap = { cid: null, t: 0 };
 
 board.addEventListener('pointerdown', e => {
-  if (replay || e.button !== 0) return;
+  if (replay || watch || e.button !== 0) return;
   closeMenu();
   const p = boardPt(e.clientX, e.clientY);
   if (mode === 'edit') return editDown(e, p);
@@ -711,14 +720,14 @@ window.addEventListener('pointercancel', () => {
 
 // During a replay, clicking a card only shows its details.
 board.addEventListener('click', e => {
-  if (!replay) return;
+  if (!replay && !watch) return;
   const cEl = e.target.closest('.card');
   if (cEl) showPreview(cEl.dataset.card);
 });
 
 board.addEventListener('contextmenu', e => {
   e.preventDefault();
-  if (replay || mode === 'edit') return;
+  if (replay || watch || mode === 'edit') return;
   if (Date.now() - longPressAt < 700) return;  // the long press already opened the menu
   const cEl = e.target.closest('.card');
   const p = boardPt(e.clientX, e.clientY);
