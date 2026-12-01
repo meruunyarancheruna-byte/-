@@ -30,6 +30,13 @@ Open `index.html` in a browser (Chrome or Edge recommended). No build step or se
 - Online play and share URLs: there is no server, so use the data export to pass a board and replay to someone else.
 - Card recognition and card databases: card names are typed by hand.
 
+## Using it on a phone
+
+- On a narrow screen (under 700px wide), the first launch uses a portrait board sized for phones. To switch later, open 盤面編集 and choose 初期レイアウト（スマホ） or 初期レイアウト（PC）. Switching the layout removes the cards on the board.
+- Drag with your finger to move a card, long-press for the menu, and double-tap to flip a card.
+- The toolbar is one row; swipe it sideways to reach the other buttons.
+- The phone needs to open the page from a web address, so the files must be hosted somewhere (for example GitHub Pages).
+
 ## Storage
 
 Card images are stored in the browser's IndexedDB, and the board state in localStorage. Nothing is sent to any server. Clearing the browser's site data deletes them, so use "データ → 書き出し" to keep a backup.

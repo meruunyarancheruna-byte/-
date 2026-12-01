@@ -2,7 +2,10 @@
 <html lang="ja">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#1b2029">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
 <title>Card Table</title>
 <link rel="stylesheet" href="css/style.css">
 </head>
@@ -35,9 +38,9 @@
       <ul class="help">
         <li>ドラッグでカードを移動</li>
         <li>右クリック / 長押しでメニュー（発動・対象・チェーンなど）</li>
-        <li>ダブルクリックで表裏を切り替え</li>
-        <li>山をクリックで山のメニュー</li>
-        <li>空いているゾーンを右クリックでトークンを置く</li>
+        <li>ダブルクリック / ダブルタップで表裏を切り替え</li>
+        <li>山をクリック / タップで山のメニュー</li>
+        <li>空いているゾーンを右クリック / 長押しでトークンを置く</li>
       </ul>
     </section>
     <section id="historyPanel" hidden>
@@ -81,7 +84,8 @@
         <button id="layoutImport">レイアウト読み込み</button>
       </div>
       <div class="btnrow">
-        <button id="layoutDefault">初期レイアウトに戻す</button>
+        <button id="layoutDefault">初期レイアウト（PC）</button>
+        <button id="layoutPhone">初期レイアウト（スマホ）</button>
       </div>
       <p class="note">ゾーンはドラッグで移動、右下の角で大きさを変えられます。</p>
     </section>

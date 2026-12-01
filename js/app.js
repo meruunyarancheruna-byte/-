@@ -1,7 +1,9 @@
 'use strict';
 // Generic card table: configurable zones, drag-and-drop cards, undo, record/replay.
 
-const BW = 1000, BH = 820;   // board size in board units
+const PC_SIZE = [1000, 820];     // board size in board units
+const PHONE_SIZE = [440, 480];   // portrait board for phones
+const isPhone = () => window.innerWidth < 700;
 const CW = 60, CH = 86;      // card size in board units
 const SNAP = 10;
 
@@ -52,7 +54,12 @@ function makeZone(p) {
   return Object.assign({ id: uid('z'), name: TYPE_LABEL[p.type], x: 20, y: 20, color: '#3b4a6b', side: 0, drawTo: null }, base, p);
 }
 
+// Board size of a state (older saves have no size and use the PC size).
+const boardW = st => st.bw || PC_SIZE[0];
+const boardH = st => st.bh || PC_SIZE[1];
+
 function mirrorOf(zones) {
+  const BW = boardW(S), BH = boardH(S);
   const map = {};
   const copies = zones.map(z => {
     const c = Object.assign({}, z, {
@@ -66,6 +73,27 @@ function mirrorOf(zones) {
   return copies;
 }
 
+function phoneZones() {
+  const z = (p) => makeZone(Object.assign({ h: 100 }, p));
+  const hand = z({ type: 'spread', name: '手札', x: 10, y: 370, w: 320, color: '#4a3b6b' });
+  const deck = z({ type: 'pile', name: '山札', x: 340, y: 370, w: 90, color: '#2f5a4a', drawTo: hand.id });
+  const discard = z({ type: 'pile', name: '捨て札', x: 340, y: 260, w: 90, face: 'up', color: '#5a3a2f' });
+  const zones = [hand, deck, discard];
+  for (let i = 0; i < 4; i++) zones.push(z({ type: 'slot', name: '場' + (i + 1), x: 10 + i * 80, y: 260, w: 70 }));
+  return zones;
+}
+
+// Returns { bw, bh, zones } for the PC or phone layout, with the opponent's side mirrored.
+function defaultLayout(phone) {
+  const [bw, bh] = phone ? PHONE_SIZE : PC_SIZE;
+  const prev = S;
+  S = { bw, bh };   // mirrorOf reads the board size from S
+  const mine = phone ? phoneZones() : defaultZones();
+  const zones = mine.concat(mirrorOf(mine));
+  S = prev;
+  return { bw, bh, zones };
+}
+
 function defaultZones() {
   const hand = makeZone({ type: 'spread', name: '手札', x: 150, y: 700, w: 600, color: '#4a3b6b' });
   const deck = makeZone({ type: 'pile', name: '山札', x: 820, y: 560, color: '#2f5a4a', drawTo: hand.id });
@@ -74,10 +102,10 @@ function defaultZones() {
   for (let i = 0; i < 4; i++) {
     zones.push(makeZone({ type: 'slot', name: '場' + (i + 1), x: 250 + i * 100, y: 460 }));
   }
-  return zones.concat(mirrorOf(zones));
+  return zones;
 }
 
-const newState = () => ({ zones: defaultZones(), cards: {}, piles: {} });
+const newState = () => Object.assign(defaultLayout(isPhone()), { cards: {}, piles: {} });
 
 function moveCard(cid, toZid, index) {
   const loc = locate(cid);
@@ -298,6 +326,10 @@ function fit() {
   const w = wrap.clientWidth - 8;
   const top = wrap.getBoundingClientRect().top;
   const h = window.innerHeight - top - (replay ? 60 : 8);
+  const st = replay ? replay.frames[replay.i].state : S;
+  const BW = boardW(st), BH = boardH(st);
+  board.style.width = BW + 'px';
+  board.style.height = BH + 'px';
   const byW = w / BW;
   const byH = h / BH;
   scale = Math.max(0.25, window.innerWidth > 800 ? Math.min(byW, byH) : byW);
@@ -444,7 +476,7 @@ function renderZoneForm() {
     n.min = 40;
     n.step = SNAP;
     n.value = z[k];
-    n.onchange = () => update(o => { o[k] = clamp(snap(+n.value || 40), 40, k === 'w' ? BW : BH); });
+    n.onchange = () => update(o => { o[k] = clamp(snap(+n.value || 40), 40, k === 'w' ? boardW(S) : boardH(S)); });
     f.append(field(label, n));
   }
 
@@ -776,11 +808,11 @@ function editMove(e) {
   }
   const z = zoneById(g.zid);
   if (g.resize) {
-    z.w = clamp(snap(g.ow + dx), 40, BW - z.x);
-    z.h = clamp(snap(g.oh + dy), 40, BH - z.y);
+    z.w = clamp(snap(g.ow + dx), 40, boardW(S) - z.x);
+    z.h = clamp(snap(g.oh + dy), 40, boardH(S) - z.y);
   } else {
-    z.x = clamp(snap(g.ox + dx), 0, BW - z.w);
-    z.y = clamp(snap(g.oy + dy), 0, BH - z.h);
+    z.x = clamp(snap(g.ox + dx), 0, boardW(S) - z.w);
+    z.y = clamp(snap(g.oy + dy), 0, boardH(S) - z.h);
   }
   render();
 }
@@ -804,7 +836,7 @@ $('#addRow').onclick = () => {
   const n = clamp(+$('#rowCount').value || 1, 1, 12);
   const list = [];
   for (let i = 0; i < n; i++) {
-    list.push(makeZone({ type: 'slot', name: '置き場' + (i + 1), x: Math.min(20 + i * 90, BW - 80), y: 360 }));
+    list.push(makeZone({ type: 'slot', name: '置き場' + (i + 1), x: Math.min(20 + i * 90, boardW(S) - 80), y: Math.round(boardH(S) / 2 / 10) * 10 - 50 }));
   }
   addZones(list);
 };
@@ -824,24 +856,27 @@ $('#mirror').onclick = () => {
   });
 };
 
-function replaceZones(zones) {
+function replaceZones(zones, bw, bh) {
   const n = Object.keys(S.cards).length;
   if (n && !confirm(`レイアウトを置き換えると、盤面のカード${n}枚はすべて削除されます。よろしいですか？`)) return;
   act('レイアウト変更', () => {
     S.zones = zones;
+    S.bw = bw || PC_SIZE[0];
+    S.bh = bh || PC_SIZE[1];
     S.cards = {};
     S.piles = {};
     selZone = null;
   });
 }
 
-$('#layoutDefault').onclick = () => replaceZones(defaultZones());
+$('#layoutDefault').onclick = () => { const l = defaultLayout(false); replaceZones(l.zones, l.bw, l.bh); };
+$('#layoutPhone').onclick = () => { const l = defaultLayout(true); replaceZones(l.zones, l.bw, l.bh); };
 
-$('#layoutExport').onclick = () => download('layout.json', { type: 'cardtable-layout', zones: S.zones });
+$('#layoutExport').onclick = () => download('layout.json', { type: 'cardtable-layout', zones: S.zones, bw: boardW(S), bh: boardH(S) });
 
 $('#layoutImport').onclick = () => pickJSON(data => {
   if (!data || !Array.isArray(data.zones)) throw new Error('レイアウトのファイルではありません');
-  replaceZones(data.zones);
+  replaceZones(data.zones, data.bw, data.bh);
 });
 
 // ---------- files ----------

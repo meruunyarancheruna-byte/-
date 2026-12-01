@@ -14,6 +14,8 @@
 
 html, body {
   margin: 0;
+  -webkit-text-size-adjust: 100%;
+  touch-action: manipulation;
   background: var(--bg);
   color: var(--text);
   font-family: system-ui, -apple-system, "Hiragino Sans", "Noto Sans JP", sans-serif;
@@ -69,7 +71,7 @@ main {
   height: 820px;
   transform-origin: 0 0;
   background:
-    linear-gradient(to bottom, transparent 409px, rgba(255,255,255,0.08) 409px, rgba(255,255,255,0.08) 411px, transparent 411px),
+    linear-gradient(to bottom, transparent calc(50% - 1px), rgba(255,255,255,0.08) calc(50% - 1px), rgba(255,255,255,0.08) calc(50% + 1px), transparent calc(50% + 1px)),
     var(--board);
   border-radius: 10px;
   touch-action: none;
@@ -304,10 +306,39 @@ hr { border: 0; border-top: 1px solid var(--line); margin: 12px 0; }
 }
 
 @media (max-width: 800px) {
-  main { flex-direction: column; }
+  main { flex-direction: column; padding: 4px; gap: 6px; }
   #boardWrap { width: 100%; }
-  #side { width: 100%; }
-  .preview { max-width: 200px; margin: 0 auto; }
+  #side { width: 100%; padding: 8px; }
+  /* one scrollable row of small buttons instead of three wrapped rows */
+  .toolbar {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    gap: 6px;
+    padding: 6px;
+    padding-left: max(6px, env(safe-area-inset-left));
+    scrollbar-width: none;
+  }
+  .toolbar::-webkit-scrollbar { display: none; }
+  .toolbar .group { flex-wrap: nowrap; gap: 4px; }
+  .toolbar button { padding: 6px 9px; font-size: 13px; white-space: nowrap; }
+  /* card preview beside its name and memo */
+  #playPanel { display: grid; grid-template-columns: 110px 1fr; gap: 8px; align-items: start; }
+  #playPanel .preview { width: 110px; font-size: 11px; padding: 4px; }
+  #playPanel .help { grid-column: 1 / -1; font-size: 12px; margin-top: 2px; }
+  #cardInfo .field { margin: 0 0 6px; }
+  #historyList { max-height: 30vh; }
+  #replayBar { gap: 4px; padding: 6px 4px calc(6px + env(safe-area-inset-bottom)); }
+  #replayBar button, #replayBar select { padding: 6px 8px; }
+  #rpInfo { min-width: 0; flex-basis: 100%; order: -1; font-size: 12px; }
+  .dlg { padding: 12px; }
+}
+
+/* bigger touch targets for fingers */
+@media (pointer: coarse) {
+  #menu { min-width: 220px; }
+  #menu button { padding: 11px 14px; font-size: 15px; }
+  #historyList li { padding: 8px 10px; font-size: 13px; }
+  input, select, textarea { font-size: 16px; } /* stops iOS from zooming in on focus */
 }
 
 /* ---------- card marks and effects ---------- */
