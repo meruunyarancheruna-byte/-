@@ -203,8 +203,8 @@ function defaultZones() {
   ];
   for (let i = 0; i < 5; i++) zones.push(z({ type: 'slot', name: '場' + (i + 1), x: 80 + i * 70, y: 380 }));
   // used by both players
-  zones.push(z({ type: 'slot', name: 'EXゾーン', x: 150, y: 270, side: BOTH }));
-  zones.push(z({ type: 'slot', name: 'EXゾーン', x: 290, y: 270, side: BOTH }));
+  zones.push(z({ type: 'slot', name: 'EXモンスターゾーン', x: 150, y: 270, side: BOTH }));
+  zones.push(z({ type: 'slot', name: 'EXモンスターゾーン', x: 290, y: 270, side: BOTH }));
   // the other side
   const oppHand = z(Object.assign(hand(1), { name: '手札（相手）', x: 100, y: 40, w: 270 }));
   zones.push(
@@ -268,7 +268,7 @@ const PRESETS = {
       z({ type: 'spread', name: 'マナ', role: 'mana', face: 'up', secret: false, x: 10, y: 215, w: 410, color: '#3a5a3a' }),
       z({ type: 'pile', name: 'EXデッキ', face: 'down', x: 430, y: 215, color: '#3a4f5a' }),
     );
-    const shared = [150, 290].map(x => z({ type: 'slot', name: 'EXゾーン', x, y: 0, side: BOTH }));
+    const shared = [150, 290].map(x => z({ type: 'slot', name: 'EXモンスターゾーン', x, y: 0, side: BOTH }));
     return { W: 500, opp: { h: 425, zones: oppositeHalf(mine, 500, 425) }, mid: { h: 100, zones: shared }, mine: { h: 425, zones: mine } };
   } },
   dm: { name: 'デュエマ', build() {
@@ -294,17 +294,22 @@ function applyPreset(key, scope) {
     H = L.opp.h + L.mid.h + L.mine.h;
   } else if (scope === 'mine') {
     const keep = clone(S.zones.filter(z => z.side !== 0));
-    const top = keep.length ? Math.max(...keep.map(z => z.y + z.h)) + 10 : 0;
+    // The middle zones (EXモンスターゾーン) come along when the board has no shared zones yet.
+    const mid = keep.some(z => z.side === BOTH) ? [] : L.mid.zones;
+    let top = keep.length ? Math.max(...keep.map(z => z.y + z.h)) + 10 : 0;
+    if (mid.length) { shift(mid, top); top += L.mid.h; }
     shift(L.mine.zones, top);
-    zones = keep.concat(L.mine.zones);
+    zones = keep.concat(mid, L.mine.zones);
     H = top + L.mine.h;
     W = Math.max(W, boardW(S));
   } else {
     const keep = clone(S.zones.filter(z => z.side !== 1));
+    const mid = keep.some(z => z.side === BOTH) ? [] : L.mid.zones;
+    if (mid.length) shift(mid, L.opp.h);
     const minY = keep.length ? Math.min(...keep.map(z => z.y)) : 0;
-    const dy = L.opp.h + 10 - minY;
+    const dy = L.opp.h + (mid.length ? L.mid.h : 10) - minY;
     shift(keep, dy);
-    zones = L.opp.zones.concat(keep);
+    zones = L.opp.zones.concat(mid, keep);
     H = Math.max(...zones.map(z => z.y + z.h)) + 10;
     W = Math.max(W, boardW(S));
   }
@@ -1265,8 +1270,9 @@ function replaceZones(zones, bw, bh) {
     for (const old of S.zones) {
       const ids = S.piles[old.id] || [];
       if (!ids.length) continue;
-      const to = zones.find(z => z.id === old.id) || zones.find(z => z.side === old.side && z.name === old.name) ||
-        zones.find(z => z.name === old.name) || fallback(old.side);
+      const same = (a, b) => a === b || (a === 'EXゾーン' && b === 'EXモンスターゾーン');   // renamed
+      const to = zones.find(z => z.id === old.id) || zones.find(z => z.side === old.side && same(old.name, z.name)) ||
+        zones.find(z => same(old.name, z.name)) || fallback(old.side);
       if (!to) { ids.forEach(id => delete S.cards[id]); continue; }
       (piles[to.id] || (piles[to.id] = [])).push(...ids);
       for (const id of ids) if (S.cards[id].home === old.id) S.cards[id].home = to.id;
