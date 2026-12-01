@@ -6,6 +6,11 @@
 <meta name="theme-color" content="#1b2029">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Card Table">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <title>Card Table</title>
 <link rel="stylesheet" href="css/style.css">
 </head>
@@ -27,6 +32,7 @@
     <button id="btnReset">初期位置に戻す</button>
     <button id="btnData">データ</button>
     <button id="btnWatch">ルーム</button>
+    <button id="btnInstall" hidden>アプリにする</button>
   </div>
 </header>
 
@@ -253,5 +259,25 @@
 <script src="js/firebase-config.js"></script>
 <script src="js/watch.js"></script>
 <script src="js/pull.js"></script>
+<script>
+// Installable app (PWA): offline copy, and an install button when the browser offers one.
+if ('serviceWorker' in navigator && location.protocol !== 'file:') {
+  navigator.serviceWorker.register('sw.js').catch(e => console.warn('service worker not registered', e));
+}
+let installPrompt = null;
+window.addEventListener('beforeinstallprompt', e => {
+  e.preventDefault();
+  installPrompt = e;
+  document.getElementById('btnInstall').hidden = false;
+});
+document.getElementById('btnInstall').addEventListener('click', async () => {
+  if (!installPrompt) return;
+  installPrompt.prompt();
+  await installPrompt.userChoice.catch(() => {});
+  installPrompt = null;
+  document.getElementById('btnInstall').hidden = true;
+});
+window.addEventListener('appinstalled', () => { document.getElementById('btnInstall').hidden = true; });
+</script>
 </body>
 </html>

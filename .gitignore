@@ -4,3 +4,5 @@
 *.jpeg
 *.webp
 *.gif
+# ...except the app icons.
+!icons/*.png

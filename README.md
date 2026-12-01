@@ -57,6 +57,12 @@ Open `index.html` in a browser (Chrome or Edge recommended). No build step or se
 - The toolbar is one row; swipe it sideways to reach the other buttons.
 - The phone needs to open the page from a web address, so the files must be hosted somewhere (for example GitHub Pages).
 
+## Installing as an app
+
+- The page is an installable web app (PWA). On Android Chrome, press アプリにする in the toolbar when it appears, or use the browser menu (アプリをインストール / ホーム画面に追加). On iPhone Safari, use the share button → ホーム画面に追加.
+- Installed, it opens full screen from its icon. Use ↻ 更新 or pull down from the toolbar to reload.
+- It opens without a connection (rooms need one). Online, every file is fetched fresh, so updates show up on the next reload. The offline copy is handled by `sw.js`; the app details are in `manifest.webmanifest` and `icons/`.
+
 ## Storage
 
 Card images are stored in the browser's IndexedDB, and the board state in localStorage. Nothing is sent to any server. Clearing the browser's site data deletes them, so use "データ → 書き出し" to keep a backup.
