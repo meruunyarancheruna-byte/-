@@ -14,7 +14,7 @@ Open `index.html` in a browser (Chrome or Edge recommended). No build step or se
 - **Deleting cards**: from a card's menu, このカードを削除 deletes that card, and 「…」のカードをすべて削除 empties its zone (for a pile, use the pile's menu). 元に戻す brings them back. Images of deleted cards are removed from the browser's storage once nothing refers to them (they are kept while you can still undo).
 - **Changing the layout** keeps the cards: each card moves to the zone with the same name on the same side, or to that side's deck.
 - **Board editor**: add, move, resize, rename and recolor zones. Three zone types:
-  - Slot: holds a card, with cards stacked underneath (5 per side in the default layouts, which also have a deck, a discard pile, a hand and an 外部 pile for cards outside the game)
+  - Slot: holds a card, with cards stacked underneath (5 per side in the default layouts). The phone layout (500 x 650) has, per side, 山札, 墓地, EXデッキ, 手札 and 場1-5, plus two EXゾーン slots in the middle used by both players; the PC layout has 山札, 捨て札, 外部 and 手札
   - Pile: a stack showing only its top card (deck, discard and so on)
   - Spread: cards laid out side by side (hand and so on)
 - **Copies**: in the image import, switch the click action to "枚数を増やす" (or Shift+click a cell) to add 2 or 3 copies of a card.
@@ -22,6 +22,7 @@ Open `index.html` in a browser (Chrome or Edge recommended). No build step or se
 - **Marks**: from the card menu, mark a card as activated (a flash that also shows in the replay), add it to a numbered chain, target it, highlight it, or mark it as negated. "すべてのマークを外す" clears them.
 - **Tokens**: right-click an empty zone to place a card with no image, labelled with a name you type.
 - **Board size**: in 盤面編集, set the width and height, or use 真ん中を広げる (taller, with the new room between the two sides: your zones move down) and 右を広げる. New zones are placed in the middle. The whole board is always scaled to fit the screen, so a bigger board shows smaller cards.
+- **Zone owner (所属)**: 自分, 相手 or 両方. A 両方 zone is used by both players: it is never hidden as a secret zone, keeps its name on the other player's screen, a card drawn from it goes to the drawer's hand, and 相手側に反転コピー keeps it as it is.
 - Mirror your side of the board to create the opponent's side.
 - Undo (Ctrl+Z) and redo (Ctrl+Y or Ctrl+Shift+Z).
 - **Record and replay**: the record button shows how many actions have been recorded, and "テキスト表示" records a large on-screen caption (for example "ターン終了"). In the replay, cards animate to their new place. You can play at 0.5x to 3x, use Space to play or pause and the arrow keys to step, jump to any action in the history list, and continue playing from any point.

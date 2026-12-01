@@ -2,7 +2,8 @@
 // Generic card table: configurable zones, drag-and-drop cards, undo, record/replay.
 
 const PC_SIZE = [1000, 820];     // board size in board units
-const PHONE_SIZE = [440, 480];   // portrait board for phones
+const PHONE_SIZE = [500, 650];   // portrait board for phones
+const BOTH = 2;                  // zone side value: used by both players
 const isPhone = () => window.innerWidth < 700;
 const CW = 60, CH = 86;      // card size in board units
 const SNAP = 10;
@@ -48,7 +49,7 @@ const hook = (name, ...args) => (typeof Watch !== 'undefined' ? Watch[name](...a
 
 // ---------- two players ----------
 // A secret zone (a hand by default) shows its cards only to the player whose side it is on.
-const isSecret = z => (z.secret != null ? !!z.secret : z.type === 'spread');
+const isSecret = z => (z.side === BOTH ? false : z.secret != null ? !!z.secret : z.type === 'spread');
 
 // The side this screen plays during a match (0 = room host, 1 = the other player),
 // or null when one person plays both sides.
@@ -74,7 +75,7 @@ function canSee(c, z) {
 
 // Zone name as this screen sees it: the other player sees "（相手）" on the host's zones instead of their own.
 function zn(z) {
-  if (viewSide() !== 1) return z.name;
+  if (viewSide() !== 1 || z.side === BOTH) return z.name;
   const base = z.name.replace(/（相手）$/, '');
   return z.side === 1 ? base : base + '（相手）';
 }
@@ -186,14 +187,34 @@ function mirrorOf(zones) {
   return copies;
 }
 
+// The phone layout, both sides and the shared zones (500 x 650).
 function phoneZones() {
-  const z = (p) => makeZone(Object.assign({ h: 100 }, p));
-  const hand = z({ type: 'spread', name: '手札', x: 86, y: 370, w: 268, color: '#4a3b6b' });
-  const deck = z({ type: 'pile', name: '山札', x: 362, y: 370, w: 70, color: '#2f5a4a', drawTo: hand.id });
-  const discard = z({ type: 'pile', name: '捨て札', x: 362, y: 260, w: 70, face: 'up', color: '#5a3a2f' });
-  const outside = z({ type: 'pile', name: '外部', x: 8, y: 370, w: 70, face: 'keep', color: '#3a4f5a' });
-  const zones = [hand, deck, discard, outside];
-  for (let i = 0; i < 5; i++) zones.push(z({ type: 'slot', name: '場' + (i + 1), x: 8 + i * 66, y: 260, w: 62 }));
+  const z = (p) => makeZone(Object.assign({ w: 60, h: 100 }, p));
+  const deck = side => ({ type: 'pile', color: '#2f5a4a', side });
+  const grave = side => ({ type: 'pile', face: 'up', color: '#5a3a2f', side });
+  const extra = side => ({ type: 'pile', face: 'keep', color: '#3a4f5a', side });
+  const hand = side => ({ type: 'spread', color: '#4a3b6b', side });
+  // this side
+  const myHand = z(Object.assign(hand(0), { name: '手札', x: 120, y: 490, w: 270 }));
+  const zones = [
+    myHand,
+    z(Object.assign(deck(0), { name: '山札', x: 430, y: 490, drawTo: myHand.id })),
+    z(Object.assign(grave(0), { name: '墓地', x: 430, y: 380 })),
+    z(Object.assign(extra(0), { name: 'EXデッキ', x: 10, y: 480 })),
+  ];
+  for (let i = 0; i < 5; i++) zones.push(z({ type: 'slot', name: '場' + (i + 1), x: 80 + i * 70, y: 380 }));
+  // used by both players
+  zones.push(z({ type: 'slot', name: 'EXゾーン', x: 150, y: 270, side: BOTH }));
+  zones.push(z({ type: 'slot', name: 'EXゾーン', x: 290, y: 270, side: BOTH }));
+  // the other side
+  const oppHand = z(Object.assign(hand(1), { name: '手札（相手）', x: 100, y: 40, w: 270 }));
+  zones.push(
+    oppHand,
+    z(Object.assign(deck(1), { name: '山札（相手）', x: 10, y: 40, drawTo: oppHand.id })),
+    z(Object.assign(grave(1), { name: '墓地（相手）', x: 10, y: 160 })),
+    z(Object.assign(extra(1), { name: 'EX（相手）', x: 430, y: 40 })),
+  );
+  for (let i = 0; i < 5; i++) zones.push(z({ type: 'slot', name: `場${5 - i}（相手）`, x: 80 + i * 70, y: 160, side: 1 }));
   return zones;
 }
 
@@ -202,8 +223,9 @@ function defaultLayout(phone) {
   const [bw, bh] = phone ? PHONE_SIZE : PC_SIZE;
   const prev = S;
   S = { bw, bh };   // mirrorOf reads the board size from S
-  const mine = phone ? phoneZones() : defaultZones();
-  const zones = mine.concat(mirrorOf(mine));
+  let zones;
+  if (phone) zones = phoneZones();
+  else { const mine = defaultZones(); zones = mine.concat(mirrorOf(mine)); }
   S = prev;
   return { bw, bh, zones };
 }
@@ -243,7 +265,9 @@ function shuffle(zid) {
 }
 
 function drawTarget(z) {
-  return (z.drawTo && zoneById(z.drawTo)) || S.zones.find(o => o.type === 'spread' && o.side === z.side) || null;
+  const side = z.side === BOTH ? viewSide() || 0 : z.side;
+  if (z.side !== BOTH && z.drawTo && zoneById(z.drawTo)) return zoneById(z.drawTo);
+  return S.zones.find(o => o.type === 'spread' && o.side === side) || null;
 }
 
 // ---------- undo / record ----------
@@ -617,7 +641,7 @@ function renderZoneForm() {
   sec.onchange = () => update(o => { if (sec.value === 'auto') delete o.secret; else o.secret = sec.value === '1'; });
   f.append(field('対戦中、持ち主以外には裏向きで見せる', sec));
 
-  const side = selectEl([['0', '自分'], ['1', '相手']], String(z.side));
+  const side = selectEl([['0', '自分'], ['1', '相手'], [String(BOTH), '両方']], String(z.side));
   side.onchange = () => update(o => { o.side = +side.value; });
   f.append(field('所属', side));
 
@@ -689,7 +713,8 @@ function closeMenu() { $('#menu').hidden = true; }
 function moveItems(cid, fromZid) {
   const items = [{ header: '移動先' }];
   const mine = viewSide() || 0;
-  const zones = S.zones.filter(z => z.side === mine).concat(S.zones.filter(z => z.side !== mine));
+  const order = z => (z.side === mine ? 0 : z.side === BOTH ? 1 : 2);
+  const zones = S.zones.slice().sort((a, b) => order(a) - order(b));
   for (const z of zones) {
     if (z.type === 'pile') {
       items.push({ label: `${zn(z)}の上へ`, fn: () => act(moveLabel(cid, z), () => moveCard(cid, z.id)) });
@@ -1034,6 +1059,7 @@ function resizeBoard(nw, nh) {
     const dy = nh - boardH(S);
     for (const z of S.zones) {
       if (z.side === 0) z.y += dy;
+      else if (z.side === BOTH) z.y += Math.round(dy / 2);   // stays in the middle
       z.w = Math.min(z.w, nw);
       z.h = Math.min(z.h, nh);
       z.x = clamp(z.x, 0, nw - z.w);
@@ -1069,8 +1095,9 @@ $('#mirror').onclick = () => {
   if (opp.length && !confirm('今ある相手側のゾーンを、自分側を反転したものに置き換えます。よろしいですか？')) return;
   act('反転コピー', () => {
     for (const z of opp) delete S.piles[z.id];
-    const mine = S.zones.filter(z => z.side !== 1);
-    S.zones = mine.concat(mirrorOf(mine));
+    const mine = S.zones.filter(z => z.side === 0);
+    const shared = S.zones.filter(z => z.side === BOTH);   // used by both: kept as they are
+    S.zones = mine.concat(shared, mirrorOf(mine));
     selZone = null;
   });
 };
@@ -1081,13 +1108,17 @@ function replaceZones(zones, bw, bh) {
   const n = Object.keys(S.cards).length;
   if (n && !confirm(`レイアウトを置き換えます。カード${n}枚は、同じ名前の場所（なければ山札）に移します。よろしいですか？`)) return;
   act('レイアウト変更', () => {
-    const fallback = side => zones.find(z => z.side === side && z.type === 'pile' && z.face === 'down') ||
-      zones.find(z => z.side === side) || zones[0];
+    const fallback = side => {
+      const s2 = side === BOTH ? 0 : side;
+      return zones.find(z => z.side === s2 && z.type === 'pile' && z.face === 'down') ||
+        zones.find(z => z.side === s2) || zones[0];
+    };
     const piles = {};
     for (const old of S.zones) {
       const ids = S.piles[old.id] || [];
       if (!ids.length) continue;
-      const to = zones.find(z => z.side === old.side && z.name === old.name) || fallback(old.side);
+      const to = zones.find(z => z.side === old.side && z.name === old.name) ||
+        zones.find(z => z.name === old.name) || fallback(old.side);
       if (!to) { ids.forEach(id => delete S.cards[id]); continue; }
       (piles[to.id] || (piles[to.id] = [])).push(...ids);
       for (const id of ids) if (S.cards[id].home === old.id) S.cards[id].home = to.id;
