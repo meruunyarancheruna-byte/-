@@ -53,6 +53,12 @@
     setTimeout(() => location.reload(), 150);
   }
 
+  // The 更新 button in the toolbar does the same as a pull.
+  document.getElementById('btnReload').addEventListener('click', () => {
+    show(NEED);
+    reload();
+  });
+
   document.addEventListener('touchstart', e => {
     start = null;
     pulling = false;

@@ -53,7 +53,7 @@ Open `index.html` in a browser (Chrome or Edge recommended). No build step or se
 
 - The default layout is portrait and fits phones and PCs alike. Switching the layout keeps the cards (see Changing the layout).
 - Drag with your finger to move a card, long-press for the menu, and double-tap to flip a card.
-- Pull down from the toolbar or the panel below the board to reload the page (it also works when the page is opened from the home screen). Pulls that start on the board move cards instead. While you are recording, or hosting a room, it asks first.
+- Press ↻ 更新 in the toolbar, or pull down from the toolbar or the panel below the board, to reload the page (it also works when the page is opened from the home screen). Pulls that start on the board move cards instead. While you are recording, or hosting a room, it asks first.
 - The toolbar is one row; swipe it sideways to reach the other buttons.
 - The phone needs to open the page from a web address, so the files must be hosted somewhere (for example GitHub Pages).
 
