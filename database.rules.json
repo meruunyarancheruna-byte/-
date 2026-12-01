@@ -1,0 +1,51 @@
+{
+  "rules": {
+    "rooms": {
+      "$code": {
+        ".write": "auth != null && ((!data.exists() && newData.child('meta/host').val() === auth.uid) || data.child('meta/host').val() === auth.uid)",
+        "meta": {
+          ".read": "auth != null",
+          "player": {
+            ".write": "auth != null && ((!data.exists() && newData.val() === auth.uid) || (data.val() === auth.uid && !newData.exists()))"
+          }
+        },
+        "pview": {
+          ".read": "auth != null && (root.child('rooms').child($code).child('meta/player').val() === auth.uid || root.child('rooms').child($code).child('meta/host').val() === auth.uid)"
+        },
+        "pimg": {
+          ".read": "auth != null && (root.child('rooms').child($code).child('meta/player').val() === auth.uid || root.child('rooms').child($code).child('meta/host').val() === auth.uid)"
+        },
+        "wview": {
+          ".read": "auth != null"
+        },
+        "wimg": {
+          ".read": "auth != null"
+        },
+        "ev": {
+          ".read": "auth != null"
+        },
+        "ops": {
+          ".read": "auth != null && root.child('rooms').child($code).child('meta/host').val() === auth.uid",
+          "$op": {
+            ".write": "auth != null && !data.exists() && newData.exists() && root.child('rooms').child($code).child('meta/player').val() === auth.uid",
+            ".validate": "newData.hasChildren(['seq', 'json']) && newData.child('json').isString() && newData.child('json').val().length < 1000000"
+          }
+        },
+        "up": {
+          ".read": "auth != null && root.child('rooms').child($code).child('meta/host').val() === auth.uid",
+          "$img": {
+            ".write": "auth != null && !data.exists() && newData.exists() && root.child('rooms').child($code).child('meta/player').val() === auth.uid",
+            ".validate": "newData.isString() && newData.val().beginsWith('data:image/') && newData.val().length < 2000000"
+          }
+        },
+        "watchers": {
+          ".read": "auth != null && root.child('rooms').child($code).child('meta/host').val() === auth.uid",
+          "$uid": {
+            ".write": "auth != null && auth.uid === $uid",
+            ".validate": "!newData.exists() || newData.val() === true"
+          }
+        }
+      }
+    }
+  }
+}
