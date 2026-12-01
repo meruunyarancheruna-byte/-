@@ -17,6 +17,7 @@ Open `index.html` in a browser (Chrome or Edge recommended). No build step or se
   - Slot: holds a card, with cards stacked underneath (5 per side in the default layouts). The default layout (500 x 650, the same on PCs and phones) has, per side, 山札, 墓地, EXデッキ (face down), 手札 and 場1-5, plus two EXゾーン slots in the middle used by both players. 盤面編集 → 初期レイアウトに戻す switches to it
   - Pile: a stack showing only its top card (deck, discard and so on)
   - Spread: cards laid out side by side (hand and so on)
+- **Duel Masters decks**: in the import dialog, デュエマのデッキ adds a deck made on the デュエマ一人回し page, or a text list (`枚数 カード名`, with `[超次元]` / `[超GR]`), to your side or the opponent's: the main deck to 山札, the rest to 超次元 / 超GR. Cards show their name with the civilisation colour, and their text in the details panel, when the card data has been loaded on the デュエマ一人回し page; card images set on that page are used too.
 - **Copies**: in the image import, switch the click action to "枚数を増やす" (or Shift+click a cell) to add 2 or 3 copies of a card.
 - **Card details**: click a card to show it large in the side panel, and give it a name and a memo.
 - **Marks**: from the card menu, mark a card as activated (a flash that also shows in the replay), add it to a numbered chain, target it, highlight it, or mark it as negated. "すべてのマークを外す" clears them.

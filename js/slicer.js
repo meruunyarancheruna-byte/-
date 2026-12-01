@@ -68,6 +68,7 @@ const Slicer = (() => {
 
   // Every cell on screen: { key, rect, group }.
   function cells() {
+    if (mode === 'dm') return [];
     if (mode === 'auto') {
       return groups.flatMap((g, gi) => g.cells.map((rect, i) => ({ key: `a${gi},${i}`, rect, group: gi })));
     }
@@ -107,7 +108,13 @@ const Slicer = (() => {
   function draw() {
     $('#slModeAuto').classList.toggle('on', mode === 'auto');
     $('#slModeManual').classList.toggle('on', mode === 'manual');
+    $('#slModeDm').classList.toggle('on', mode === 'dm');
     $('#slAuto').hidden = mode !== 'auto';
+    $('#slDm').hidden = mode !== 'dm';
+    // A Duel Masters deck needs no image.
+    for (const id of ['#slCanvasWrap', '#slImageRow', '#slClickRow']) $(id).hidden = mode === 'dm';
+    $('#slCut').textContent = mode === 'dm' ? 'デッキを追加' : '切り出して追加';
+    if (mode === 'dm') { renderDm(); return; }
     cv.style.touchAction = mode === 'manual' ? 'none' : 'pan-y';   // let a swipe scroll unless selecting an area
     $('#slManual').hidden = mode !== 'manual';
     if (!img) {
@@ -338,7 +345,77 @@ const Slicer = (() => {
     return oc.toDataURL('image/jpeg', 0.9);
   }
 
+  // ---------- Duel Masters decks (js/dmdeck.js) ----------
+  const dmDeck = () => {
+    const v = $('#dmDeckSel').value;
+    if (v === 'text') return DmDeck.parseText($('#dmText').value);
+    return DmDeck.savedDecks()[+v] || null;
+  };
+
+  async function renderDm() {
+    const sel = $('#dmDeckSel');
+    const prev = sel.value;
+    const decks = DmDeck.savedDecks();
+    sel.textContent = '';
+    decks.forEach((d, i) => {
+      const o = document.createElement('option');
+      o.value = String(i);
+      o.textContent = `${d.name}（${DmDeck.sum(d.main)}枚）`;
+      sel.append(o);
+    });
+    const t = document.createElement('option');
+    t.value = 'text';
+    t.textContent = 'テキストで入力する';
+    sel.append(t);
+    sel.value = [...sel.options].some(o => o.value === prev) ? prev : sel.options[0].value;
+    $('#dmText').hidden = sel.value !== 'text';
+    const side = $('#dmSide');
+    if (!side.dataset.ready) { side.value = String(App.mySide()); side.dataset.ready = '1'; }
+    const d = dmDeck();
+    const db = await DmDeck.cardData();
+    const parts = d ? `メイン ${DmDeck.sum(d.main)}枚・超次元 ${DmDeck.sum(d.hyper || {})}枚・超GR ${DmDeck.sum(d.gr || {})}枚` : '';
+    $('#dmInfo').textContent = (parts ? parts + '　' : '') + (db
+      ? `カードデータ ${db.size}枚：名前・文明・効果を使います`
+      : 'カードデータが未読み込み：名前だけのカードになります（デュエマ一人回しで読み込めます）');
+    info.textContent = d ? `${DmDeck.sum(d.main) + DmDeck.sum(d.hyper || {}) + DmDeck.sum(d.gr || {})}枚を追加します` : '';
+  }
+
+  // Where each part of a deck goes on the chosen side: 山札, 超次元, 超GR (else the deck).
+  function dmZone(side, part) {
+    const zs = App.zones().filter(z => z.side === side);
+    const deck = zs.find(z => z.type === 'pile' && z.name.replace(/（相手）$/, '') === '山札') ||
+      zs.find(z => z.type === 'pile' && z.face === 'down' && z.drawTo) || zs.find(z => z.type === 'pile');
+    if (part === 'hyper') return zs.find(z => z.name.replace(/（相手）$/, '') === '超次元') || deck;
+    if (part === 'gr') return zs.find(z => z.name.replace(/（相手）$/, '') === '超GR') || deck;
+    return deck;
+  }
+
+  async function dmAdd() {
+    const d = dmDeck();
+    if (!d) return App.toast('デッキがありません');
+    const side = +$('#dmSide').value;
+    const done = [], missing = [];
+    for (const part of ['main', 'hyper', 'gr']) {
+      const r = await DmDeck.items(d[part]);
+      if (!r.items.length) continue;
+      missing.push(...r.missing);
+      const z = dmZone(side, part);
+      if (!z) return App.toast('山札のゾーンがありません。盤面編集でデュエマの配置にしてください');
+      const n = await App.addCards(z.id, r.items, `デッキ追加: ${d.name}`);
+      if ($('#slShuffle').checked && part !== 'hyper') App.shuffleZone(z.id);
+      done.push(`「${zn(z)}」に${n}枚`);
+    }
+    if (!done.length) return App.toast('追加するカードがありません');
+    App.toast(done.join('、') + '追加しました' + (missing.length ? `（データに無い名前：${missing.slice(0, 2).join('、')}${missing.length > 2 ? ' ほか' : ''}）` : ''));
+    ov.hidden = true;
+  }
+
+  $('#slModeDm').addEventListener('click', () => setMode('dm'));
+  $('#dmDeckSel').addEventListener('change', () => renderDm());
+  $('#dmText').addEventListener('input', () => renderDm());
+
   $('#slCut').addEventListener('click', async () => {
+    if (mode === 'dm') return dmAdd();
     if (!img) return App.toast('先に画像を選んでください');
     // Cards for each destination, in reading order.
     const byTarget = new Map();

@@ -475,6 +475,7 @@ function cardEl(c, x, y, z, n) {
   if (!hidden && IMG[c.img]) el.style.backgroundImage = `url(${IMG[c.img]})`;
   else if (!hidden) {
     el.classList.add('token');
+    if (c.tint) el.style.setProperty('--tint', c.tint);
     const t = div('tname');
     t.textContent = cardName(c);
     el.append(t);
@@ -635,6 +636,12 @@ function renderPreview() {
   const name = $('#ciName'), memo = $('#ciMemo');
   if (document.activeElement !== name) name.value = c.name || '';
   if (document.activeElement !== memo) memo.value = c.memo || '';
+  memo.placeholder = '効果やメモなど';
+  // A Duel Masters card added before the card data was loaded: show its text from the data.
+  if (!c.memo && c.name && typeof DmDeck !== 'undefined') {
+    const cid = previewCid;
+    DmDeck.textFor(c.name).then(t => { if (t && previewCid === cid && !memo.value) memo.placeholder = t; });
+  }
   name.disabled = memo.disabled = !!(replay || spectating());
 }
 
@@ -1575,26 +1582,33 @@ const App = {
     if (z && z.type === 'pile' && pileOf(zid).length > 1) act(`シャッフル: ${z.name}`, () => shuffle(zid));
   },
   toast,
-  // items: [{ url, copies }]; returns the number of cards added
-  async addCards(zid, items) {
+  // items: [{ url?, copies, name?, memo?, tint? }]; a card without url shows its name.
+  // Returns the number of cards added.
+  async addCards(zid, items, label) {
     const z = zoneById(zid);
     if (!z || !items.length) return 0;
-    const ids = [];
+    const list = [];
     for (const it of items) {
-      const im = uid('i');
-      IMG[im] = it.url;
-      if (isGuest()) hook('sendImg', im, it.url);
-      else await Store.putImage(im, it.url);
-      for (let k = 0; k < (it.copies || 1); k++) ids.push(im);
+      let im = null;
+      if (it.url) {
+        im = uid('i');
+        IMG[im] = it.url;
+        if (isGuest()) hook('sendImg', im, it.url);
+        else await Store.putImage(im, it.url);
+      }
+      for (let k = 0; k < (it.copies || 1); k++) list.push([im, it]);
     }
-    act('カード追加', () => {
-      for (const im of ids) {
+    act(label || 'カード追加', () => {
+      for (const [im, it] of list) {
         const c = { id: uid('c'), img: im, faceUp: z.face !== 'down', rot: false, counter: 0, home: zid };
+        if (it.name) c.name = it.name;
+        if (it.memo) c.memo = it.memo;
+        if (it.tint) c.tint = it.tint;
         S.cards[c.id] = c;
         pileOf(zid).push(c.id);
       }
     });
-    return ids.length;
+    return list.length;
   },
 };
 

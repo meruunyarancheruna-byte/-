@@ -1,7 +1,8 @@
 <!DOCTYPE html>
 <!-- デュエマ一人回し: a friend's page, ported here with permission. Changes: the card data is
      loaded from a file the user chooses (kept in this browser, not in the repository), the card
-     back is drawn with CSS, and there are links to the card table and an app manifest. -->
+     back is drawn with CSS, the sample deck is saved on first open (so the card table can use
+     it), and there are links to the card table and an app manifest. -->
 <html lang="ja">
 <head>
 <meta charset="utf-8">
@@ -183,7 +184,7 @@ const norm=s=>s.normalize('NFKC').toLowerCase().replace(/[\s　・･]/g,'');
 
 /* ---------- デッキ ---------- */
 const SAMPLE={name:'サンプル：シャチホコ・ブソウ（マグナム版）',main:{'天下統一シャチホコ・カイザー':4,'鬼人形ブソウ＆ボーグ / ヒーハー・ブースト':4,'百発人形マグナム':4,'戦略のD・H アツト':4,'天災 デドダム':4,'ハンプティ・ルピア':4,'ノワー・ルピア':4,'フェアリー・ライフ':4,'ボーンおどり・チャージャー':4,'スーパー・デーモン・ハンド':4},hyper:{'ギル・トップギア / GQ 突風-890':4,'千両力士 多禍の泥粋 / 大感動！ディス・イズ・大横綱':1},gr:{}};
-let decks=LS.get('dm_decks',null);if(!decks||!decks.length)decks=[SAMPLE];
+let decks=LS.get('dm_decks',null);if(!decks||!decks.length){decks=[SAMPLE];LS.set('dm_decks',decks)}/* saved at once so the card table can list it */
 let cur=0;const saveDecks=()=>LS.set('dm_decks',decks);
 const D=()=>decks[cur];
 const sum=o=>Object.values(o).reduce((a,b)=>a+b,0);

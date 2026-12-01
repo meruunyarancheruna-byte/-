@@ -184,12 +184,23 @@
 
 <div id="slicer" class="overlay" hidden>
   <div class="dlg wide">
-    <h2>画像からカードを取り込む</h2>
+    <h2>カードを取り込む</h2>
     <div class="slrow">
-      <input id="slFile" type="file" accept="image/*">
       <div class="group seggroup">
-        <button id="slModeAuto" class="seg on">自動で見つける</button><button id="slModeManual" class="seg">手動で指定</button>
+        <button id="slModeAuto" class="seg on">自動で見つける</button><button id="slModeManual" class="seg">手動で指定</button><button id="slModeDm" class="seg">デュエマのデッキ</button>
       </div>
+    </div>
+    <div class="slrow" id="slImageRow">
+      <input id="slFile" type="file" accept="image/*">
+    </div>
+    <div id="slDm" hidden>
+      <p class="note">デュエマ一人回しで作ったデッキ、または「枚数 カード名」のテキストを読み込みます。メインは山札へ、超次元・超GRはそのゾーンへ入ります。</p>
+      <div class="slrow">
+        <label>デッキ <select id="dmDeckSel"></select></label>
+        <label>入れる側 <select id="dmSide"><option value="0">自分</option><option value="1">相手</option></select></label>
+      </div>
+      <textarea id="dmText" rows="8" hidden placeholder="4 カード名&#10;4 カード名&#10;[超次元]&#10;1 カード名"></textarea>
+      <p class="note" id="dmInfo"></p>
     </div>
     <div id="slAuto">
       <p class="note">デッキ画像を選ぶと、カードを1枚ずつ自動で切り分けます。見出しで区切られたまとまり（メイン・エクストラなど）ごとに追加先を選べます。</p>
@@ -214,7 +225,7 @@
       </div>
     </div>
     <div class="slrow">
-      <label>カードをクリックしたとき
+      <label id="slClickRow">カードをクリックしたとき
         <select id="slClick">
           <option value="toggle">除外 / 対象に戻す</option>
           <option value="copies">枚数を増やす（1→2→3→1）</option>
@@ -260,6 +271,7 @@
 <script src="js/store.js"></script>
 <script src="js/app.js"></script>
 <script src="js/detect.js"></script>
+<script src="js/dmdeck.js"></script>
 <script src="js/slicer.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>

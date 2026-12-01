@@ -357,7 +357,7 @@ textarea {
 #cardInfo input { width: 100%; }
 .card.token {
   background: linear-gradient(160deg, #d9d2bf, #a99f86);
-  border: 2px solid #f0e6c8;
+  border: 3px solid var(--tint, #f0e6c8);   /* a Duel Masters card shows its civilisation colour */
   display: flex;
   align-items: center;
   justify-content: center;
@@ -576,3 +576,17 @@ html, body { overscroll-behavior-y: none; }   /* the page handles the pull itsel
 .boardsize .bslabel { color: var(--muted); font-size: 12px; flex-basis: 100%; }
 .boardsize label { display: flex; align-items: center; gap: 4px; }
 .presetpick { display: flex; align-items: center; gap: 6px; }
+#dmText { width: 100%; margin: 6px 0; }
+#slicer .seggroup { flex-wrap: wrap; }
+/* long deck names and long card names stay inside */
+#slDm label { display: flex; align-items: center; gap: 6px; min-width: 0; max-width: 100%; }
+#dmDeckSel { min-width: 0; max-width: 100%; flex: 1; }
+.card.token { align-items: flex-start; overflow: hidden; }
+.card.token .tname {
+  max-height: 100%;
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-line-clamp: 6;
+  -webkit-box-orient: vertical;
+  padding-top: 4px;
+}
