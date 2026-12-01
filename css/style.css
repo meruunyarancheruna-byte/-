@@ -594,3 +594,4 @@ html, body { overscroll-behavior-y: none; }   /* the page handles the pull itsel
   -webkit-box-orient: vertical;
   padding-top: 4px;
 }
+button:disabled:hover { border-color: var(--line); }

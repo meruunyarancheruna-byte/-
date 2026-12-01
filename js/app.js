@@ -524,7 +524,16 @@ function cardEl(c, x, y, z, n) {
   return el;
 }
 
+// 元に戻す / やり直す look faint when there is nothing to undo or redo. The opponent in a room
+// cannot know (the room host keeps the history), so for them they stay on.
+function updateUndoButtons() {
+  const unknown = isGuest();
+  $('#btnUndo').disabled = !unknown && (!!replay || spectating() || !undoStack.length);
+  $('#btnRedo').disabled = !unknown && (!!replay || spectating() || !redoStack.length);
+}
+
 function render() {
+  updateUndoButtons();
   const st = curState();
   // The board size can change with undo, a replay frame or the room host's board.
   if (board.style.width !== boardW(st) + 'px' || board.style.height !== boardH(st) + 'px') fit();
