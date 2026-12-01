@@ -188,10 +188,11 @@ function mirrorOf(zones) {
 
 function phoneZones() {
   const z = (p) => makeZone(Object.assign({ h: 100 }, p));
-  const hand = z({ type: 'spread', name: '手札', x: 8, y: 370, w: 326, color: '#4a3b6b' });
-  const deck = z({ type: 'pile', name: '山札', x: 344, y: 370, w: 88, color: '#2f5a4a', drawTo: hand.id });
-  const discard = z({ type: 'pile', name: '捨て札', x: 344, y: 260, w: 88, face: 'up', color: '#5a3a2f' });
-  const zones = [hand, deck, discard];
+  const hand = z({ type: 'spread', name: '手札', x: 86, y: 370, w: 268, color: '#4a3b6b' });
+  const deck = z({ type: 'pile', name: '山札', x: 362, y: 370, w: 70, color: '#2f5a4a', drawTo: hand.id });
+  const discard = z({ type: 'pile', name: '捨て札', x: 362, y: 260, w: 70, face: 'up', color: '#5a3a2f' });
+  const outside = z({ type: 'pile', name: '外部', x: 8, y: 370, w: 70, face: 'keep', color: '#3a4f5a' });
+  const zones = [hand, deck, discard, outside];
   for (let i = 0; i < 5; i++) zones.push(z({ type: 'slot', name: '場' + (i + 1), x: 8 + i * 66, y: 260, w: 62 }));
   return zones;
 }
@@ -208,10 +209,11 @@ function defaultLayout(phone) {
 }
 
 function defaultZones() {
-  const hand = makeZone({ type: 'spread', name: '手札', x: 150, y: 700, w: 600, color: '#4a3b6b' });
-  const deck = makeZone({ type: 'pile', name: '山札', x: 820, y: 560, color: '#2f5a4a', drawTo: hand.id });
-  const discard = makeZone({ type: 'pile', name: '捨て札', x: 820, y: 440, face: 'up', color: '#5a3a2f' });
-  const zones = [hand, deck, discard];
+  const hand = makeZone({ type: 'spread', name: '手札', x: 240, y: 700, w: 510, color: '#4a3b6b' });
+  const deck = makeZone({ type: 'pile', name: '山札', x: 820, y: 560, w: 70, color: '#2f5a4a', drawTo: hand.id });
+  const discard = makeZone({ type: 'pile', name: '捨て札', x: 820, y: 440, w: 70, face: 'up', color: '#5a3a2f' });
+  const outside = makeZone({ type: 'pile', name: '外部', x: 150, y: 700, w: 70, face: 'keep', color: '#3a4f5a' });
+  const zones = [hand, deck, discard, outside];
   for (let i = 0; i < 5; i++) {
     zones.push(makeZone({ type: 'slot', name: '場' + (i + 1), x: 200 + i * 100, y: 460 }));
   }

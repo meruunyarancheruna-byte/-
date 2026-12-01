@@ -14,7 +14,7 @@ Open `index.html` in a browser (Chrome or Edge recommended). No build step or se
 - **Deleting cards**: from a card's menu, このカードを削除 deletes that card, and 「…」のカードをすべて削除 empties its zone (for a pile, use the pile's menu). 元に戻す brings them back. Images of deleted cards are removed from the browser's storage once nothing refers to them (they are kept while you can still undo).
 - **Changing the layout** keeps the cards: each card moves to the zone with the same name on the same side, or to that side's deck.
 - **Board editor**: add, move, resize, rename and recolor zones. Three zone types:
-  - Slot: holds a card, with cards stacked underneath (5 per side in the default layouts)
+  - Slot: holds a card, with cards stacked underneath (5 per side in the default layouts, which also have a deck, a discard pile, a hand and an 外部 pile for cards outside the game)
   - Pile: a stack showing only its top card (deck, discard and so on)
   - Spread: cards laid out side by side (hand and so on)
 - **Copies**: in the image import, switch the click action to "枚数を増やす" (or Shift+click a cell) to add 2 or 3 copies of a card.
