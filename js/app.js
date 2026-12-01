@@ -1,10 +1,9 @@
 'use strict';
 // Generic card table: configurable zones, drag-and-drop cards, undo, record/replay.
 
-const PC_SIZE = [1000, 820];     // board size in board units
-const PHONE_SIZE = [500, 650];   // portrait board for phones
+const PC_SIZE = [1000, 820];     // board size of saves made before the size was stored
+const DEFAULT_SIZE = [500, 650];  // the default layout, for PCs and phones
 const BOTH = 2;                  // zone side value: used by both players
-const isPhone = () => window.innerWidth < 700;
 const CW = 60, CH = 86;      // card size in board units
 const SNAP = 10;
 
@@ -187,8 +186,8 @@ function mirrorOf(zones) {
   return copies;
 }
 
-// The phone layout, both sides and the shared zones (500 x 650).
-function phoneZones() {
+// The default layout: both sides and the shared zones (500 x 650).
+function defaultZones() {
   const z = (p) => makeZone(Object.assign({ w: 60, h: 100 }, p));
   const deck = side => ({ type: 'pile', color: '#2f5a4a', side });
   const grave = side => ({ type: 'pile', face: 'up', color: '#5a3a2f', side });
@@ -218,31 +217,11 @@ function phoneZones() {
   return zones;
 }
 
-// Returns { bw, bh, zones } for the PC or phone layout, with the opponent's side mirrored.
-function defaultLayout(phone) {
-  const [bw, bh] = phone ? PHONE_SIZE : PC_SIZE;
-  const prev = S;
-  S = { bw, bh };   // mirrorOf reads the board size from S
-  let zones;
-  if (phone) zones = phoneZones();
-  else { const mine = defaultZones(); zones = mine.concat(mirrorOf(mine)); }
-  S = prev;
-  return { bw, bh, zones };
+function defaultLayout() {
+  return { bw: DEFAULT_SIZE[0], bh: DEFAULT_SIZE[1], zones: defaultZones() };
 }
 
-function defaultZones() {
-  const hand = makeZone({ type: 'spread', name: '手札', x: 240, y: 700, w: 510, color: '#4a3b6b' });
-  const deck = makeZone({ type: 'pile', name: '山札', x: 820, y: 560, w: 70, color: '#2f5a4a', drawTo: hand.id });
-  const discard = makeZone({ type: 'pile', name: '捨て札', x: 820, y: 440, w: 70, face: 'up', color: '#5a3a2f' });
-  const outside = makeZone({ type: 'pile', name: '外部', x: 150, y: 700, w: 70, face: 'keep', color: '#3a4f5a' });
-  const zones = [hand, deck, discard, outside];
-  for (let i = 0; i < 5; i++) {
-    zones.push(makeZone({ type: 'slot', name: '場' + (i + 1), x: 200 + i * 100, y: 460 }));
-  }
-  return zones;
-}
-
-const newState = () => Object.assign(defaultLayout(isPhone()), { cards: {}, piles: {} });
+const newState = () => Object.assign(defaultLayout(), { cards: {}, piles: {} });
 
 function moveCard(cid, toZid, index) {
   const loc = locate(cid);
@@ -1148,8 +1127,7 @@ function cleanImages() {
   }
 }
 
-$('#layoutDefault').onclick = () => { const l = defaultLayout(false); replaceZones(l.zones, l.bw, l.bh); };
-$('#layoutPhone').onclick = () => { const l = defaultLayout(true); replaceZones(l.zones, l.bw, l.bh); };
+$('#layoutDefault').onclick = () => { const l = defaultLayout(); replaceZones(l.zones, l.bw, l.bh); };
 
 $('#layoutExport').onclick = () => download('layout.json', { type: 'cardtable-layout', zones: S.zones, bw: boardW(S), bh: boardH(S) });
 
