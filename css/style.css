@@ -662,3 +662,7 @@ input, textarea, select { -webkit-user-select: text; user-select: text; -webkit-
   padding: 10px 14px; border-radius: 999px; box-shadow: 0 4px 14px rgba(0, 0, 0, .45);
 }
 @media (min-width: 801px) { #ygoFab { display: none; } }
+
+/* pile view: picking a card at random */
+.pvcard.cand { outline: 3px solid var(--accent); outline-offset: 1px; }
+.pvcard.chosen { outline: 3px solid #ffd84f; outline-offset: 1px; box-shadow: 0 0 12px #ffd84f; }
