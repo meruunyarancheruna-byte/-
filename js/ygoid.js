@@ -182,7 +182,7 @@ const YgoId = (() => {
     else if (d.rank != null) p.push(`ランク${d.rank}`);
     else if (d.level != null) p.push(`★${d.level}`);
     if (d.attribute) p.push(`${ATTR[d.attribute] || d.attribute}属性`);
-    const kinds = [...(d.monsterCardTypes || []), ...(d.abilities || []), ...(d.classifications || [])]
+    const kinds = [...new Set([...(d.monsterCardTypes || []), ...(d.abilities || []), ...(d.classifications || [])])]
       .map(k => KIND[k] || k);
     if (d.type) p.push(`${RACE[d.type] || d.type}族` + (kinds.length ? '／' + kinds.join('／') : ''));
     if (d.scale != null) p.push(`スケール${d.scale}`);
