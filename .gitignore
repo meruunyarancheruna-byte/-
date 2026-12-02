@@ -9,3 +9,5 @@
 # Card databases with official card text: each user loads their own copy in the browser.
 cards.json
 **/cards.json
+# Python caches
+__pycache__/
