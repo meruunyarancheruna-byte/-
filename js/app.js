@@ -225,10 +225,12 @@ function defaultZones() {
 
 // Duel Masters: this side's half (500 x 430). Rows from the middle outwards:
 // battle zone; shields, graveyard, deck; mana, 超次元, 超GR; hand.
-function dmHalf() {
+// withBanish: a 除外 pile beside the hand (the hand gets shorter).
+function dmHalf(withBanish) {
   const z = (p) => makeZone(Object.assign({ w: 60, h: 100, side: 0 }, p));
-  const hand = z({ type: 'spread', name: '手札', x: 10, y: 325, w: 480, color: '#4a3b6b' });
-  return [
+  const hand = z({ type: 'spread', name: '手札', x: 10, y: 325, w: withBanish ? 410 : 480, color: '#4a3b6b' });
+  const extra = withBanish ? [z({ type: 'pile', name: '除外', face: 'up', role: 'outside', drawTo: NO_DRAW, x: 430, y: 325, color: '#4a4a55' })] : [];
+  return extra.concat([
     z({ type: 'spread', name: 'バトルゾーン', role: 'battle', face: 'up', secret: false, x: 10, y: 10, w: 480, color: '#2d4a3a' }),
     z({ type: 'spread', name: 'シールド', role: 'shield', face: 'down', secret: false, x: 10, y: 115, w: 340, color: '#3b4a6b' }),
     z({ type: 'pile', name: '墓地', face: 'up', x: 360, y: 115, color: '#5a3a2f' }),
@@ -237,7 +239,7 @@ function dmHalf() {
     z({ type: 'pile', name: '超次元', face: 'up', role: 'outside', drawTo: NO_DRAW, x: 360, y: 220, color: '#5a3a5a' }),
     z({ type: 'pile', name: '超GR', face: 'down', role: 'outside', drawTo: NO_DRAW, x: 430, y: 220, color: '#3a3a5a' }),
     hand,
-  ];
+  ]);
 }
 
 // The other player's copy of a half: turned around within the half, named （相手）.
@@ -278,7 +280,11 @@ const PRESETS = {
     return { W: 500, opp: { h: 425, zones: oppositeHalf(mine, 500, 425) }, mid: { h: 100, zones: shared }, mine: { h: 425, zones: mine } };
   } },
   dm: { name: 'デュエマ', build() {
-    const mine = dmHalf();
+    const mine = dmHalf(false);
+    return { W: 500, opp: { h: 430, zones: oppositeHalf(mine, 500, 430) }, mid: { h: 20, zones: [] }, mine: { h: 430, zones: mine } };
+  } },
+  dmx: { name: 'デュエマ＋除外ゾーン', build() {
+    const mine = dmHalf(true);
     return { W: 500, opp: { h: 430, zones: oppositeHalf(mine, 500, 430) }, mid: { h: 20, zones: [] }, mine: { h: 430, zones: mine } };
   } },
 };
