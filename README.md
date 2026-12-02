@@ -24,6 +24,9 @@ Open `index.html` in a browser (Chrome or Edge recommended). No build step or se
 - **Tokens**: right-click an empty zone to place a card with no image, labelled with a name you type.
 - **Board size**: in 盤面編集, set the width and height, or use 真ん中を広げる (taller, with the new room between the two sides: your zones move down) and 右を広げる. New zones are placed in the middle. The whole board is always scaled to fit the screen, so a bigger board shows smaller cards.
 - **Layout presets**: in 盤面編集, choose 遊戯王風, 遊戯王＋シールド・マナ (the 遊戯王 field plus シールド and マナ zones), デュエマ or デュエマ＋除外ゾーン (with a face-up 除外 pile beside the hand), and apply it to 両方 (both sides), 自分側だけ or 相手側だけ. Applying one side keeps the other side's zones and cards, and resizes the board to fit.
+- **最初のデッキの中身を見る**: in a pile's menu, lists every card that was put into that pile when it was imported, wherever it is now (the deck before any draws). Only for your own piles.
+- **EXデッキ** piles (the pile setting EXデッキとして扱う; on by default for EXデッキ): no shuffle, no top or bottom (cards just go 「EXデッキへ」), and a card that did not start in that EXデッキ goes in face up.
+- **Activating a hidden card** shows it: a hand card becomes 公開, a face-down card on the field 確認可 (a face-down card in a pile turns face up for a moment).
 - **外部ゾーン**: a zone with the 役割 外部ゾーン, or with 引いたカードの行き先 set to なし, is never drawn from (EXデッキ, 超次元 and 超GR are set up this way). Its menu still shuffles and shows the cards.
 - **Duel Masters helpers** (zones with a 役割 / role): tap a card in a マナ zone to turn it (マナを捻る) and tap again to untap; マナチャージ in a card's menu; ブレイク（手札へ） for cards in a シールド zone; 「…」をすべてアンタップ, and 自分側をすべてアンタップ from an empty spot; on a deck, ゲーム開始 (shuffle, 5 shields, draw 5) and ターン開始 (untap your side, draw 1). In a spread, turned cards get the extra room they need.
 - **Zone owner (所属)**: 自分, 相手 or 両方. A 両方 zone is used by both players: it is never hidden as a secret zone, keeps its name on the other player's screen, a card drawn from it goes to the drawer's hand, and 相手側に反転コピー keeps it as it is.
@@ -77,6 +80,10 @@ Open `index.html` in a browser (Chrome or Edge recommended). No build step or se
 - The page is an installable web app (PWA). On Android Chrome, press アプリにする in the toolbar when it appears, or use the browser menu (アプリをインストール / ホーム画面に追加). On iPhone Safari, use the share button → ホーム画面に追加.
 - Installed, it opens full screen from its icon. Use ↻ 更新 or pull down from the toolbar to reload.
 - It opens without a connection (rooms need one). Online, every file is fetched fresh, so updates show up on the next reload. The offline copy is handled by `sw.js`; the app details are in `manifest.webmanifest` and `icons/`.
+
+## Long presses
+
+Page text is not selectable, so a long press opens the card menu instead of selecting text (text boxes can still be selected and edited).
 
 ## Storage
 

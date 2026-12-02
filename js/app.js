@@ -194,7 +194,7 @@ function defaultZones() {
   const z = (p) => makeZone(Object.assign({ w: 60, h: 100 }, p));
   const deck = side => ({ type: 'pile', color: '#2f5a4a', side });
   const grave = side => ({ type: 'pile', face: 'up', color: '#5a3a2f', side });
-  const extra = side => ({ type: 'pile', face: 'down', role: 'outside', drawTo: NO_DRAW, color: '#3a4f5a', side });
+  const extra = side => ({ type: 'pile', face: 'down', role: 'outside', drawTo: NO_DRAW, extraDeck: true, color: '#3a4f5a', side });
   const hand = side => ({ type: 'spread', color: '#4a3b6b', side });
   const spell = { type: 'slot', color: '#2f4a5a' };
   // this side: EXデッキ・メイン1-5・墓地, then 魔罠1-5・山札, then the hand
@@ -270,7 +270,7 @@ const PRESETS = {
     const mine = [hand];
     for (let i = 0; i < 5; i++) mine.push(z({ type: 'slot', name: 'メイン' + (i + 1), x: 80 + i * 70, y: 5 }));
     mine.push(
-      z({ type: 'pile', name: 'EXデッキ', face: 'down', role: 'outside', drawTo: NO_DRAW, x: 10, y: 5, color: '#3a4f5a' }),
+      z({ type: 'pile', name: 'EXデッキ', face: 'down', role: 'outside', drawTo: NO_DRAW, extraDeck: true, x: 10, y: 5, color: '#3a4f5a' }),
       z({ type: 'pile', name: '墓地', face: 'up', x: 430, y: 5, color: '#5a3a2f' }),
       z({ type: 'spread', name: 'シールド', role: 'shield', face: 'down', secret: false, x: 10, y: 110, w: 410, color: '#3b4a6b' }),
       z({ type: 'pile', name: '山札', face: 'down', x: 430, y: 110, color: '#2f5a4a', drawTo: hand.id }),
@@ -362,6 +362,8 @@ function moveCard(cid, toZid, index) {
   if (z.face === 'up') c.faceUp = true;
   else if (z.face === 'down') c.faceUp = false;
   if (z.type !== 'slot') c.rot = false;
+  // An EXデッキ keeps its own cards face down; any other card goes in face up.
+  if (z.extraDeck && c.home !== z.id) c.faceUp = true;
   delete c.revealed;   // shown to the opponent only while it stays where it was shown
   delete c.peek;
 }
@@ -458,6 +460,12 @@ function redo() {
 const SHOW_MS = 1500;
 function effect(label, cid) {
   const loc = locate(cid), z = loc && zoneById(loc.zid), c = S.cards[cid];
+  // A card hidden from the other player is shown when activated: a hand card becomes 公開,
+  // a face-down card on the field 確認可.
+  if (z && c && z.type !== 'pile' && mayReveal(z)) {
+    if (!c.faceUp && !c.peek) act(`公開: ${cardName(c)}（${z.name}）`, () => { S.cards[cid].peek = true; delete S.cards[cid].peekUntil; });
+    else if (c.faceUp && isSecret(z) && !c.revealed) act(`公開: ${cardName(c)}（${z.name}）`, () => { S.cards[cid].revealed = true; });
+  }
   if (z && z.type === 'pile' && c && !c.faceUp) {
     act(`公開: ${cardName(c)}（${z.name}）`, () => { S.cards[cid].peek = true; S.cards[cid].peekUntil = Date.now() + 8000; });
   }
@@ -817,6 +825,17 @@ function renderZoneForm() {
     f.append(field('引いたカードの行き先', dt));
   }
 
+  if (z.type === 'pile') {
+    const ex = document.createElement('input');
+    ex.type = 'checkbox';
+    ex.checked = !!z.extraDeck;
+    ex.onchange = () => update(o => { if (ex.checked) o.extraDeck = true; else delete o.extraDeck; });
+    const l = document.createElement('label');
+    l.className = 'field chkfield';
+    l.append(ex, document.createTextNode(' EXデッキとして扱う（シャッフル・上下なし、元から入っていないカードは表向き）'));
+    f.append(l);
+  }
+
   const role = selectEl([['', 'なし'], ['mana', 'マナ（タップで捻る）'], ['shield', 'シールド（ブレイクできる）'], ['battle', 'バトルゾーン'], ['outside', '外部ゾーン（引かない）']], z.role || '');
   role.onchange = () => update(o => { if (role.value) o.role = role.value; else delete o.role; });
   f.append(field('役割', role));
@@ -900,7 +919,9 @@ function moveItems(cid, fromZid) {
   const order = z => (z.side === mine ? 0 : z.side === BOTH ? 1 : 2);
   const zones = S.zones.slice().sort((a, b) => order(a) - order(b));
   for (const z of zones) {
-    if (z.type === 'pile') {
+    if (z.type === 'pile' && z.extraDeck) {
+      if (z.id !== fromZid) items.push({ label: `${zn(z)}へ`, fn: () => act(moveLabel(cid, z), () => moveCard(cid, z.id)) });   // no order: no top or bottom
+    } else if (z.type === 'pile') {
       items.push({ label: `${zn(z)}の上へ`, fn: () => act(moveLabel(cid, z), () => moveCard(cid, z.id)) });
       if (z.face === 'down') items.push({ label: `${zn(z)}の下へ`, fn: () => act(moveLabel(cid, z) + '（下）', () => moveCard(cid, z.id, 0)) });
     } else if (z.id !== fromZid) {
@@ -932,12 +953,14 @@ function pileItems(z) {
   const items = [{ header: `${zn(z)}（${n}枚）` }];
   if (n && t) items.push({ label: `1枚引く（→${zn(t)}）`, fn: () => drawFrom(z.id) });
   if (n) {
-    items.push({ label: 'シャッフル', fn: () => act('シャッフル', () => shuffle(z.id)) });
+    if (!z.extraDeck) items.push({ label: 'シャッフル', fn: () => act('シャッフル', () => shuffle(z.id)) });
     items.push({ label: '中身を見る', fn: () => openPileView(z.id) });
     items.push({ label: 'すべて裏向きにする', fn: () => act('裏向き', () => pileOf(z.id).forEach(id => { S.cards[id].faceUp = false; })) });
     items.push({ label: 'すべて表向きにする', fn: () => act('表向き', () => pileOf(z.id).forEach(id => { S.cards[id].faceUp = true; })) });
     items.push({ label: `この山のカードをすべて削除（${n}枚）`, danger: true, fn: () => clearZone(z) });
   }
+  const first = Object.values(S.cards).filter(c => c.home === z.id).length;
+  if (first && mayReveal(z)) items.push({ label: `最初のデッキの中身を見る（${first}枚）`, fn: () => openPileView(z.id, true) });
   if (z.face === 'down' && t && z.side !== BOTH) {
     if (n && roleZone(z.side, 'shield')) items.push({ label: 'ゲーム開始（シャッフル・シールド5枚・5枚引く）', fn: () => gameStart(z) });
     if (roleZone(z.side, 'mana')) items.push({ label: 'ターン開始（全アンタップして1枚引く）', fn: () => turnStart(z) });
@@ -1092,8 +1115,12 @@ function openContext(cid, zid, x, y) {
 // ---------- pile view ----------
 let pileViewZid = null;
 
-function openPileView(zid) {
+// first: show every card that was put into this pile when it was imported, wherever it is
+// now (the deck before any draws), instead of what is in the pile.
+let pileViewFirst = false;
+function openPileView(zid, first) {
   pileViewZid = zid;
+  pileViewFirst = !!first;
   $('#pileView').hidden = false;
   refreshPileView();
 }
@@ -1102,13 +1129,26 @@ function refreshPileView() {
   if (!pileViewZid) return;
   const z = zoneById(pileViewZid);
   if (!z) { closePileView(); return; }
-  const arr = pileOf(z.id).slice().reverse();
-  $('#pvTitle').textContent = `${zn(z)}（${arr.length}枚）`;
+  let arr = pileOf(z.id).slice().reverse();
+  if (pileViewFirst) {
+    // Same cards together: by name, then by picture.
+    arr = Object.values(S.cards).filter(c => c.home === z.id)
+      .sort((a, b) => (a.name || '').localeCompare(b.name || '') || String(a.img).localeCompare(String(b.img))).map(c => c.id);
+  }
+  $('#pvTitle').textContent = pileViewFirst ? `最初の「${zn(z)}」（${arr.length}枚）` : `${zn(z)}（${arr.length}枚）`;
+  $('#pvNote').textContent = pileViewFirst ? '取り込んだときにこの山に入れたカードです（今どこにあるかに関係なく表示します）。カードをタップすると詳細を表示します。' : '左が一番上です。カードをクリックするとメニューが開きます。';
   const g = $('#pvGrid');
   g.textContent = '';
   for (const cid of arr) {
     const c = S.cards[cid];
-    const el = div('pvcard' + (c.faceUp ? '' : ' down'));
+    const el = div('pvcard' + (c.faceUp || pileViewFirst ? '' : ' down'));
+    if (pileViewFirst) {
+      if (IMG[c.img]) el.style.backgroundImage = `url(${IMG[c.img]})`;
+      else el.textContent = cardName(c);
+      el.onclick = () => showPreview(cid);
+      g.append(el);
+      continue;
+    }
     if (!canSee(c, z)) el.classList.add('back');
     else if (IMG[c.img]) el.style.backgroundImage = `url(${IMG[c.img]})`;
     else el.textContent = cardName(c);
@@ -1119,6 +1159,7 @@ function refreshPileView() {
 
 function closePileView() {
   pileViewZid = null;
+  pileViewFirst = false;
   $('#pileView').hidden = true;
 }
 
@@ -1379,18 +1420,21 @@ function replaceZones(zones, bw, bh) {
         zones.find(z => z.side === s2 && z.type === 'pile' && z.face === 'down') ||
         zones.find(z => z.side === s2) || zones[0];
     };
+    // Renamed zones: EXゾーン → EXモンスターゾーン, 場1 → メイン1 (and the （相手） ones).
+    const same = (a, b) => a === b || (a === 'EXゾーン' && b === 'EXモンスターゾーン') || a.replace(/^場(\d)/, 'メイン$1') === b;
+    const target = old => zones.find(z => z.id === old.id) || zones.find(z => z.side === old.side && same(old.name, z.name)) ||
+      zones.find(z => same(old.name, z.name)) || fallback(old.side);
+    const map = {};
+    for (const old of S.zones) { const to = target(old); if (to) map[old.id] = to.id; }
     const piles = {};
     for (const old of S.zones) {
       const ids = S.piles[old.id] || [];
       if (!ids.length) continue;
-      // Renamed zones: EXゾーン → EXモンスターゾーン, 場1 → メイン1 (and the （相手） ones).
-      const same = (a, b) => a === b || (a === 'EXゾーン' && b === 'EXモンスターゾーン') || a.replace(/^場(\d)/, 'メイン$1') === b;
-      const to = zones.find(z => z.id === old.id) || zones.find(z => z.side === old.side && same(old.name, z.name)) ||
-        zones.find(z => same(old.name, z.name)) || fallback(old.side);
-      if (!to) { ids.forEach(id => delete S.cards[id]); continue; }
-      (piles[to.id] || (piles[to.id] = [])).push(...ids);
-      for (const id of ids) if (S.cards[id].home === old.id) S.cards[id].home = to.id;
+      if (!map[old.id]) { ids.forEach(id => delete S.cards[id]); continue; }
+      (piles[map[old.id]] || (piles[map[old.id]] = [])).push(...ids);
     }
+    // Where each card came from (its home) follows its zone, wherever the card is now.
+    for (const c of Object.values(S.cards)) if (c.home && map[c.home]) c.home = map[c.home];
     S.zones = zones;
     S.bw = bw || PC_SIZE[0];
     S.bh = bh || PC_SIZE[1];
@@ -1720,7 +1764,7 @@ const App = {
   mySide: () => viewSide() || 0,
   shuffleZone(zid) {
     const z = zoneById(zid);
-    if (z && z.type === 'pile' && pileOf(zid).length > 1) act(`シャッフル: ${z.name}`, () => shuffle(zid));
+    if (z && z.type === 'pile' && !z.extraDeck && pileOf(zid).length > 1) act(`シャッフル: ${z.name}`, () => shuffle(zid));
   },
   toast,
   // items: [{ url?, copies, name?, memo?, tint? }]; a card without url shows its name.
@@ -1757,6 +1801,8 @@ const App = {
 (async () => {
   const saved = Store.loadState();
   S = saved && Array.isArray(saved.zones) ? saved : newState();
+  // Boards saved before the EXデッキ setting existed: their EXデッキ piles get it.
+  S.zones.forEach(z => { if (z.type === 'pile' && /^EXデッキ/.test(z.name) && z.extraDeck == null) z.extraDeck = true; });
   Object.assign(IMG, await Store.allImages());
   lastReplay = Store.loadReplay();
   fit();
