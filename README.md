@@ -4,12 +4,16 @@ A generic, browser-based card table for playing card games by hand. It does not 
 
 ## How to run
 
-Open `index.html` in a browser (Chrome or Edge recommended). No build step or server is needed.
+Open `index.html` in a browser (Chrome or Edge recommended). No build step is needed. Yu-Gi-Oh! card recognition needs the page to be served over HTTP (for example the GitHub Pages site, or `python3 -m http.server`), not opened as a file.
 
 ## Features
 
 - **Import cards from an image**: choose a deck-list image and the cards are found and cut out one by one automatically. Cards split into blocks by headings (for example main deck / extra deck / side deck) become separate groups, and you choose where each group goes, or 取り込まない to leave it out. By default the groups go to your deck, except that with three groups (main / extra / side deck) the third is left out. The choices are remembered for the next import. Click a card to leave it out. The deck is shuffled after adding (can be turned off).
   - Automatic detection expects cards of the same size in a grid on a plain background. If it does not find the cards, switch to 手動で指定: drag to select the area, set the rows, columns and gaps, and cut it into cards. Blank cells are skipped automatically.
+- **Yu-Gi-Oh! card recognition**: tick 遊戯王カードを判定して名前を付ける in the import dialog and each card cut from the image is matched by its artwork against an index of about 14,500 cards (`data/ygo/`), then named. Select a card and press カード詳細を表示 (on phones, the round button at the bottom right) to see its Japanese name, stats and text. カードを変更 lists the other likely cards and searches by name (Japanese or English); a card added without recognition can be recognised later with 遊戯王カードを判定.
+  - Recognition can be wrong, and cards released after the index was built are not found. Pendulum cards (wide artwork) are matched less reliably.
+  - Card text is not stored in this site: it is read from [YGOJSON](https://github.com/iconmaster5326/YGOJSON) when the details are opened (and, for cards YGOJSON does not have yet, in English from the [YGOPRODeck API](https://ygoprodeck.com/api-guide/)). This needs an internet connection, and stops working if those services change.
+  - The index holds only card ids, names and a 12 x 12 colour thumbnail of each artwork. It is rebuilt with `tools/ygo_index.py` (see the comment at the top of that file for the inputs).
 - **Play**: drag cards between zones, flip them (double-click), turn them sideways, add counters, draw from and shuffle piles, and look through a pile.
 - **Deleting cards**: from a card's menu, このカードを削除 deletes that card, and 「…」のカードをすべて削除 empties its zone (for a pile, use the pile's menu). 元に戻す brings them back. Images of deleted cards are removed from the browser's storage once nothing refers to them (they are kept while you can still undo).
 - **Changing the layout** keeps the cards: each card moves to the zone with the same name on the same side, or to that side's deck.
@@ -41,7 +45,7 @@ Open `index.html` in a browser (Chrome or Edge recommended). No build step or se
 
 - Game rules: the table does not check moves or turns.
 - Saved share URLs: a replay cannot be opened later from a link. Use the data export to pass a board and replay to someone else.
-- Card recognition and card databases: card names are typed by hand.
+- Card recognition for games other than Yu-Gi-Oh!: card names are typed by hand.
 
 ## Rooms: playing together and spectating
 

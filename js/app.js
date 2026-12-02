@@ -737,6 +737,7 @@ function renderPreview() {
     pv.classList.add('empty');
     pv.textContent = 'カードをクリックすると拡大表示します';
     info.hidden = true;
+    renderYgoButtons(null);
     return;
   }
   pv.classList.remove('empty');
@@ -756,11 +757,12 @@ function renderPreview() {
   if (document.activeElement !== memo) memo.value = c.memo || '';
   memo.placeholder = '効果やメモなど';
   // A Duel Masters card added before the card data was loaded: show its text from the data.
-  if (!c.memo && c.name && typeof DmDeck !== 'undefined') {
+  if (!c.memo && c.name && !c.ygo && typeof DmDeck !== 'undefined') {
     const cid = previewCid;
     DmDeck.textFor(c.name).then(t => { if (t && previewCid === cid && !memo.value) memo.placeholder = t; });
   }
   name.disabled = memo.disabled = !!(replay || spectating());
+  renderYgoButtons(c);
 }
 
 function editCardInfo(key, value) {
@@ -770,6 +772,206 @@ function editCardInfo(key, value) {
 }
 $('#ciName').addEventListener('change', e => editCardInfo('name', e.target.value.trim()));
 $('#ciMemo').addEventListener('change', e => editCardInfo('memo', e.target.value));
+
+// ---------- Yu-Gi-Oh! cards: recognised from the image, details from YGOJSON (js/ygoid.js) ----------
+// card.ygo: the YGOJSON id of the card; card.ygoAlt: other likely cards from the recognition.
+const hasYgo = () => typeof YgoId !== 'undefined';
+const canEditCards = () => !(replay || spectating());
+let ygoFor = null;   // the card the details dialog is about
+let ygoCands = null; // likely cards found for a card that has none yet (ids)
+
+// The card with this id as this screen may see it, or null.
+function visibleCard(cid) {
+  const st = curState();
+  const c = cid && st.cards[cid];
+  const z = c && locateIn(st, cid);
+  return c && z && canSee(c, z) ? c : null;
+}
+
+function renderYgoButtons(c) {
+  const ok = hasYgo() && c;
+  $('#ciYgoShow').hidden = !(ok && c.ygo);
+  $('#ciYgoChange').hidden = !(ok && c.ygo && canEditCards());
+  $('#ciYgoFind').hidden = !(ok && !c.ygo && c.img && IMG[c.img] && canEditCards());
+  $('#ygoFab').hidden = !(ok && c.ygo) || !$('#ygoDlg').hidden;
+  if (ygoFor && !$('#ygoDlg').hidden && !visibleCard(ygoFor)) closeYgo();
+}
+
+// Set the recognised card (or none) of a card on the board.
+function setYgo(cid, card, alts) {
+  if (!S.cards[cid] || replay || spectating()) return;
+  act(card ? `カードを変更: ${card.name}` : '判定を外す', () => {
+    const c = S.cards[cid];
+    if (card) {
+      c.ygo = card.id;
+      c.name = card.name;
+      if (alts) c.ygoAlt = alts;
+    } else {
+      delete c.ygo;
+      delete c.ygoAlt;
+    }
+  });
+}
+
+let ygoSeq = 0;
+async function renderYgoView() {
+  const c = visibleCard(ygoFor);
+  if (!c || !c.ygo) return closeYgo();
+  const seq = ++ygoSeq;
+  $('#ygoName').textContent = c.name || '';
+  $('#ygoStats').textContent = '読み込んでいます…';
+  $('#ygoText').textContent = '';
+  try {
+    const d = await YgoId.details(c.ygo);
+    if (seq !== ygoSeq) return;
+    $('#ygoName').textContent = d.name || c.name || '';
+    $('#ygoStats').textContent = d.stats + (d.ja ? '' : '（日本語のデータがないため英語で表示しています）');
+    const t = $('#ygoText');
+    t.textContent = '';
+    if (d.pendulum) {
+      const h = div('ygohead');
+      h.textContent = '【ペンデュラム効果】';
+      const p = div('ygobody');
+      p.textContent = d.pendulum;
+      const h2 = div('ygohead');
+      h2.textContent = '【モンスター効果】';
+      t.append(h, p, h2);
+    }
+    const b = div('ygobody');
+    b.textContent = d.text || '（テキストなし）';
+    t.append(b);
+  } catch (e) {
+    if (seq !== ygoSeq) return;
+    $('#ygoStats').textContent = 'カードのテキストを読み込めませんでした（通信を確認してください）';
+  }
+}
+
+function showYgoMode(pick) {
+  $('#ygoView').hidden = pick;
+  $('#ygoPick').hidden = !pick;
+  $('#ygoChange').hidden = pick || !canEditCards();
+  const has = !!visibleCard(ygoFor)?.ygo;
+  $('#ygoBack').hidden = !pick || !has;
+  $('#ygoClear').hidden = !has;
+}
+
+function openYgo(cid, pick, cands) {
+  ygoFor = cid;
+  ygoCands = cands || null;
+  $('#ygoDlg').hidden = false;
+  $('#ygoFab').hidden = true;
+  showYgoMode(!!pick);
+  if (pick) openYgoPick();
+  else renderYgoView();
+}
+
+function closeYgo() {
+  ygoFor = null;
+  ygoCands = null;
+  ygoSeq++;
+  $('#ygoDlg').hidden = true;
+  renderYgoButtons(visibleCard(previewCid));
+}
+
+function ygoItem(card, note) {
+  const li = document.createElement('li');
+  const b = document.createElement('button');
+  b.textContent = card.name;
+  if (card.en && card.en !== card.name) {
+    const en = document.createElement('small');
+    en.textContent = card.en;
+    b.append(en);
+  }
+  if (note) {
+    const n = document.createElement('small');
+    n.className = 'ygonote';
+    n.textContent = note;
+    b.append(n);
+  }
+  b.addEventListener('click', () => {
+    const cid = ygoFor;
+    setYgo(cid, card, ygoCands);
+    ygoCands = null;
+    showYgoMode(false);
+    renderYgoView();
+  });
+  li.append(b);
+  return li;
+}
+
+// Other likely cards from the recognition, or the search results.
+async function renderYgoList() {
+  const list = $('#ygoList');
+  const q = $('#ygoQuery').value.trim();
+  const seq = ++ygoSeq;
+  const c = visibleCard(ygoFor);
+  if (!c) return closeYgo();
+  try {
+    let cards, note;
+    if (q) {
+      cards = await YgoId.search(q);
+      note = cards.length ? '' : '見つかりませんでした';
+    } else {
+      cards = (await Promise.all((ygoCands || c.ygoAlt || []).filter(id => id !== c.ygo).map(id => YgoId.byId(id)))).filter(Boolean);
+      note = cards.length ? (ygoCands ? 'はっきり一致するカードが見つかりませんでした。下は似ている候補です。違うときは名前で検索してください。'
+        : '画像から似ていると判定した候補です。違うときは名前で検索してください。') : '名前で検索してください。';
+    }
+    if (seq !== ygoSeq) return;
+    list.textContent = '';
+    cards.forEach(k => list.append(ygoItem(k)));
+    $('#ygoPickNote').textContent = note;
+  } catch (e) {
+    if (seq !== ygoSeq) return;
+    $('#ygoPickNote').textContent = 'カードの一覧を読み込めませんでした（通信を確認してください）';
+  }
+}
+
+function openYgoPick() {
+  showYgoMode(true);
+  $('#ygoQuery').value = '';
+  $('#ygoList').textContent = '';
+  $('#ygoPickNote').textContent = '読み込んでいます…';
+  renderYgoList();
+}
+
+if (hasYgo()) {
+  $('#ciYgoShow').addEventListener('click', () => previewCid && openYgo(previewCid));
+  $('#ygoFab').addEventListener('click', () => previewCid && openYgo(previewCid));
+  $('#ciYgoChange').addEventListener('click', () => previewCid && openYgo(previewCid, true));
+  $('#ygoChange').addEventListener('click', openYgoPick);
+  $('#ygoBack').addEventListener('click', () => { showYgoMode(false); renderYgoView(); });
+  $('#ygoClose').addEventListener('click', closeYgo);
+  $('#ygoDlg').addEventListener('click', e => { if (e.target.id === 'ygoDlg') closeYgo(); });
+  $('#ygoQuery').addEventListener('input', renderYgoList);
+  $('#ygoClear').addEventListener('click', () => {
+    if (!confirm('このカードの判定を外しますか？（名前は残ります）')) return;
+    setYgo(ygoFor, null);
+    closeYgo();
+  });
+  $('#ciYgoFind').addEventListener('click', async () => {
+    const cid = previewCid;
+    const c = visibleCard(cid);
+    if (!c || !IMG[c.img]) return;
+    const btn = $('#ciYgoFind');
+    btn.disabled = true;
+    btn.textContent = '判定しています…';
+    try {
+      const r = await YgoId.identify(IMG[c.img]);
+      if (!r.length) throw new Error('none');
+      if (r[0].score < YgoId.NO_MATCH) {
+        if (previewCid === cid) openYgo(cid, true, r.map(x => x.card.id));
+        return;
+      }
+      setYgo(cid, r[0].card, r.map(x => x.card.id));
+      if (previewCid === cid) openYgo(cid);
+    } catch (e) {
+      toast('判定できませんでした（通信を確認してください）');
+    } finally {
+      btn.disabled = false;
+      btn.textContent = '遊戯王カードを判定';
+    }
+  });
+}
 
 function field(label, input) {
   const l = document.createElement('label');
@@ -1804,7 +2006,7 @@ const App = {
     if (z && z.type === 'pile' && !z.extraDeck && pileOf(zid).length > 1) act(`シャッフル: ${z.name}`, () => shuffle(zid));
   },
   toast,
-  // items: [{ url?, copies, name?, memo?, tint? }]; a card without url shows its name.
+  // items: [{ url?, copies, name?, memo?, tint?, ygo?, ygoAlt? }]; a card without url shows its name.
   // Returns the number of cards added.
   async addCards(zid, items, label) {
     const z = zoneById(zid);
@@ -1826,6 +2028,7 @@ const App = {
         if (it.name) c.name = it.name;
         if (it.memo) c.memo = it.memo;
         if (it.tint) c.tint = it.tint;
+        if (it.ygo) { c.ygo = it.ygo; if (it.ygoAlt) c.ygoAlt = it.ygoAlt; }
         S.cards[c.id] = c;
         pileOf(zid).push(c.id);
       }

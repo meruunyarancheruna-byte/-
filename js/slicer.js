@@ -115,7 +115,7 @@ const Slicer = (() => {
     $('#slAuto').hidden = mode !== 'auto';
     $('#slDm').hidden = mode !== 'dm';
     // A Duel Masters deck needs no image.
-    for (const id of ['#slCanvasWrap', '#slImageRow', '#slClickRow']) $(id).hidden = mode === 'dm';
+    for (const id of ['#slCanvasWrap', '#slImageRow', '#slClickRow', '#slYgoRow']) $(id).hidden = mode === 'dm';
     $('#slCut').textContent = mode === 'dm' ? 'デッキを追加' : '切り出して追加';
     if (mode === 'dm') { renderDm(); return; }
     cv.style.touchAction = mode === 'manual' ? 'none' : 'pan-y';   // let a swipe scroll unless selecting an area
@@ -417,6 +417,52 @@ const Slicer = (() => {
   $('#dmDeckSel').addEventListener('change', () => renderDm());
   $('#dmText').addEventListener('input', () => renderDm());
 
+  // ---------- Yu-Gi-Oh! recognition (js/ygoid.js) ----------
+  const YGO_KEY = 'cardtable-import-ygo';
+  const ygo = $('#slYgo');
+  try { ygo.checked = localStorage.getItem(YGO_KEY) === '1'; } catch (e) { /* off */ }
+  ygo.addEventListener('change', () => {
+    try { localStorage.setItem(YGO_KEY, ygo.checked ? '1' : '0'); } catch (e) { /* not kept */ }
+  });
+
+  // Names each item after the card it is recognised as. False if the user gave up.
+  let busy = false;
+  async function recognise(items) {
+    if (busy) return false;
+    busy = true;
+    const btn = $('#slCut');
+    btn.disabled = true;
+    let unsure = 0, missed = 0;
+    try {
+      info.textContent = 'カードの判定データを読み込んでいます…';
+      await YgoId.load();
+      for (let i = 0; i < items.length; i++) {
+        info.textContent = `カードを判定しています… ${i + 1} / ${items.length}`;
+        await new Promise(r => setTimeout(r, 0));   // let the page show the progress
+        const r = await YgoId.identify(items[i].url);
+        // A card whose art is not in the index scores well under 0.7; a recognised one
+        // usually 0.9 or more.
+        if (!r.length || r[0].score < YgoId.NO_MATCH) { missed++; continue; }
+        items[i].name = r[0].card.name;
+        items[i].ygo = r[0].card.id;
+        items[i].ygoAlt = r.map(x => x.card.id);
+        if (r[0].score < YgoId.SURE) unsure++;
+      }
+      info.textContent = '';
+      const msg = [];
+      if (missed) msg.push(`${missed}枚は判定できませんでした（カードを選んで「遊戯王カードを判定」から名前で探せます）`);
+      if (unsure) msg.push(`${unsure}枚は判定に自信がありません。違うときは「カードを変更」で直してください`);
+      if (msg.length) App.toast(msg.join('。'));
+      return true;
+    } catch (e) {
+      info.textContent = '';
+      return confirm('カードの判定データを読み込めませんでした（通信を確認してください）。名前なしで追加しますか？');
+    } finally {
+      busy = false;
+      btn.disabled = false;
+    }
+  }
+
   $('#slCut').addEventListener('click', async () => {
     if (mode === 'dm') return dmAdd();
     if (!img) return App.toast('先に画像を選んでください');
@@ -430,6 +476,9 @@ const Slicer = (() => {
       byTarget.get(zid).push({ url: cutCell(R), copies: copies.get(key) || 1 });
     }
     if (!byTarget.size) return App.toast('切り出すカードがありません');
+    if (ygo.checked && typeof YgoId !== 'undefined') {
+      if (!(await recognise([...byTarget.values()].flat()))) return;
+    }
     const done = [];
     for (const [zid, items] of byTarget) {
       const n = await App.addCards(zid, items);

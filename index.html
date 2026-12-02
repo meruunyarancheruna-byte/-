@@ -49,6 +49,11 @@
       <div id="cardInfo" hidden>
         <label class="field"><span>名前</span><input id="ciName" placeholder="カードの名前"></label>
         <label class="field"><span>メモ</span><textarea id="ciMemo" rows="4" placeholder="効果やメモなど"></textarea></label>
+        <div class="btnrow" id="ciYgo">
+          <button id="ciYgoShow" class="primary">カード詳細を表示</button>
+          <button id="ciYgoFind">遊戯王カードを判定</button>
+          <button id="ciYgoChange">カードを変更</button>
+        </div>
       </div>
       <ul class="help">
         <li>ドラッグでカードを移動</li>
@@ -236,6 +241,7 @@
         </select>
       </label>
       <label class="chk"><input id="slShuffle" type="checkbox" checked> 追加した山をシャッフル</label>
+      <label class="chk" id="slYgoRow"><input id="slYgo" type="checkbox"> 遊戯王カードを判定して名前を付ける</label>
     </div>
     <div id="slCanvasWrap"><canvas id="slCanvas"></canvas></div>
     <div class="btnrow end">
@@ -255,6 +261,31 @@
   </div>
 </div>
 
+<div id="ygoDlg" class="overlay" hidden>
+  <div class="dlg">
+    <div id="ygoView">
+      <h2 id="ygoName"></h2>
+      <p class="note" id="ygoStats"></p>
+      <div id="ygoText"></div>
+      <p class="note" id="ygoSource">カードデータ: <a href="https://github.com/iconmaster5326/YGOJSON" target="_blank" rel="noopener">YGOJSON</a>・<a href="https://ygoprodeck.com/" target="_blank" rel="noopener">YGOPRODeck</a>（画像からの判定は間違えることがあります）</p>
+    </div>
+    <div id="ygoPick" hidden>
+      <h2>カードを変更</h2>
+      <p class="note" id="ygoPickNote"></p>
+      <input id="ygoQuery" type="search" placeholder="カード名で検索（日本語・英語）" autocomplete="off">
+      <ul id="ygoList"></ul>
+      <div class="btnrow"><button id="ygoClear" class="danger">判定を外す</button></div>
+    </div>
+    <div class="btnrow end">
+      <button id="ygoChange">カードを変更</button>
+      <button id="ygoBack" hidden>戻る</button>
+      <button id="ygoClose">閉じる</button>
+    </div>
+  </div>
+</div>
+
+<button id="ygoFab" hidden>カード詳細を表示</button>
+
 <div id="dataDlg" class="overlay" hidden>
   <div class="dlg">
     <h2>データ</h2>
@@ -273,6 +304,7 @@
 <input id="filePick" type="file" accept=".json,application/json" hidden>
 
 <script src="js/store.js"></script>
+<script src="js/ygoid.js"></script>
 <script src="js/app.js"></script>
 <script src="js/detect.js"></script>
 <script src="js/dmdeck.js"></script>

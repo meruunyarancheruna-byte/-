@@ -647,3 +647,18 @@ button:disabled:hover { border-color: var(--line); }
 /* A long press must not start selecting text (it opens the card menu); text boxes still select. */
 body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
 input, textarea, select { -webkit-user-select: text; user-select: text; -webkit-touch-callout: default; }
+
+/* Yu-Gi-Oh! card details (js/ygoid.js) */
+#ygoText { max-height: 55vh; overflow-y: auto; user-select: text; -webkit-user-select: text; }
+#ygoText .ygohead { color: var(--muted); font-size: 12px; margin-top: 8px; }
+#ygoText .ygobody { white-space: pre-wrap; line-height: 1.6; }
+#ygoQuery { width: 100%; margin: 4px 0; }
+#ygoList { list-style: none; margin: 6px 0; padding: 0; max-height: 45vh; overflow-y: auto; }
+#ygoList button { width: 100%; text-align: left; margin: 2px 0; display: flex; flex-direction: column; gap: 2px; }
+#ygoList small { color: var(--muted); font-size: 11px; }
+#ygoFab {
+  position: fixed; right: 12px; bottom: calc(12px + env(safe-area-inset-bottom)); z-index: 1400;
+  background: var(--accent); border-color: var(--accent); color: #fff;
+  padding: 10px 14px; border-radius: 999px; box-shadow: 0 4px 14px rgba(0, 0, 0, .45);
+}
+@media (min-width: 801px) { #ygoFab { display: none; } }

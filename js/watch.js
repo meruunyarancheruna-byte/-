@@ -53,8 +53,8 @@ const Watch = (() => {
   // ---------- host ----------
   const hostSide = () => (host && host.player ? 0 : null);
 
-  // The board as one viewer may see it: names and memos of cards they cannot see are removed,
-  // and only images of cards they can see are listed.
+  // The board as one viewer may see it: names, memos and recognised cards (ygo) of cards they
+  // cannot see are removed, and only images of cards they can see are listed.
   function viewFor(st, side, spectator) {
     const out = clone(st);
     const visible = {};
@@ -66,7 +66,7 @@ const Watch = (() => {
         visible[id] = spectator ? c.faceUp && !secretHere : z.side === side || (c.faceUp && (!isSecret(z) || !!c.revealed));
         // Face down, but the owner lets others look (for a moment, for a card shown from a pile).
         if (c.peek && !c.faceUp && (!c.peekUntil || Date.now() < c.peekUntil)) visible[id] = true;
-        if (!visible[id]) { delete c.name; delete c.memo; }
+        if (!visible[id]) { delete c.name; delete c.memo; delete c.ygo; delete c.ygoAlt; }
       }
     }
     return { st: out, visible };
