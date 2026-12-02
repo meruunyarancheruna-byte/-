@@ -461,9 +461,9 @@ const SHOW_MS = 1500;
 function effect(label, cid) {
   const loc = locate(cid), z = loc && zoneById(loc.zid), c = S.cards[cid];
   // A card hidden from the other player is shown when activated: a hand card becomes 公開,
-  // a face-down card on the field 確認可.
+  // a face-down card on the field turns face up (like a set card).
   if (z && c && z.type !== 'pile' && mayReveal(z)) {
-    if (!c.faceUp && !c.peek) act(`公開: ${cardName(c)}（${z.name}）`, () => { S.cards[cid].peek = true; delete S.cards[cid].peekUntil; });
+    if (!c.faceUp) act(`表向きで発動: ${cardName(c)}（${z.name}）`, () => { S.cards[cid].faceUp = true; delete S.cards[cid].peek; });
     else if (c.faceUp && isSecret(z) && !c.revealed) act(`公開: ${cardName(c)}（${z.name}）`, () => { S.cards[cid].revealed = true; });
   }
   if (z && z.type === 'pile' && c && !c.faceUp) {
@@ -1268,15 +1268,52 @@ function startDrag(e) {
 function moveGhost(e) {
   ghost.style.left = e.clientX - g.offX + 'px';
   ghost.style.top = e.clientY - g.offY + 'px';
+  // Recent positions, to tell a flick from a drag.
+  (g.trail || (g.trail = [])).push({ x: e.clientX, y: e.clientY, t: performance.now() });
+  if (g.trail.length > 8) g.trail.shift();
+}
+
+// A flick: the finger was moving fast when it let go. Returns the zone the card was
+// flicked towards (the first one in that direction), or null.
+function flickTarget(e, fromZid) {
+  const tr = g.trail || [];
+  const now = performance.now();
+  const recent = tr.filter(q => now - q.t < 120);
+  if (recent.length < 2) return null;
+  const a = recent[0], b = { x: e.clientX, y: e.clientY };
+  const dt = Math.max(1, now - a.t);
+  if (Math.hypot(b.x - a.x, b.y - a.y) / dt < 0.5) return null;   // px per ms: slower is a drag
+  // Direction in board units (boardPt also handles the turned-around board).
+  const p0 = boardPt(a.x, a.y), p1 = boardPt(b.x, b.y);
+  const dx = p1.x - p0.x, dy = p1.y - p0.y;
+  let best = null, bestT = Infinity;
+  for (const z of S.zones) {
+    if (z.id === fromZid) continue;
+    // Where the line from the release point in that direction enters the zone (slab method).
+    let t0 = 0, t1 = Infinity;
+    for (const [o, d, lo, hi] of [[p1.x, dx, z.x, z.x + z.w], [p1.y, dy, z.y, z.y + z.h]]) {
+      if (Math.abs(d) < 1e-6) { if (o < lo || o > hi) { t0 = Infinity; break; } continue; }
+      let u = (lo - o) / d, v = (hi - o) / d;
+      if (u > v) [u, v] = [v, u];
+      t0 = Math.max(t0, u); t1 = Math.min(t1, v);
+    }
+    if (t0 <= t1 && t0 < bestT) { bestT = t0; best = z; }
+  }
+  return best;
 }
 
 function endDrag(e) {
   ghost.remove();
   ghost = null;
   const p = boardPt(e.clientX, e.clientY);
-  const z = zoneAt(p);
+  let z = zoneAt(p);
   const cid = g.cid;
   const loc = locate(cid);
+  if (loc && (!z || z.id === loc.zid)) {
+    // Let go outside any zone, or back where it came from, while moving fast: a flick.
+    const f = flickTarget(e, loc.zid);
+    if (f) { act(moveLabel(cid, f), () => moveCard(cid, f.id)); return; }   // flies there (animated)
+  }
   skipAnim = true;
   if (!z || !loc) { render(); return; }
   if (z.type === 'spread') {

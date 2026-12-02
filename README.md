@@ -26,7 +26,7 @@ Open `index.html` in a browser (Chrome or Edge recommended). No build step or se
 - **Layout presets**: in 盤面編集, choose 遊戯王風, 遊戯王＋シールド・マナ (the 遊戯王 field plus シールド and マナ zones), デュエマ or デュエマ＋除外ゾーン (with a face-up 除外 pile beside the hand), and apply it to 両方 (both sides), 自分側だけ or 相手側だけ. Applying one side keeps the other side's zones and cards, and resizes the board to fit.
 - **最初のデッキの中身を見る**: in a pile's menu, lists every card that was put into that pile when it was imported, wherever it is now (the deck before any draws). Only for your own piles.
 - **EXデッキ** piles (the pile setting EXデッキとして扱う; on by default for EXデッキ): no shuffle, no top or bottom (cards just go 「EXデッキへ」), and a card that did not start in that EXデッキ goes in face up.
-- **Activating a hidden card** shows it: a hand card becomes 公開, a face-down card on the field 確認可 (a face-down card in a pile turns face up for a moment).
+- **Activating a hidden card** shows it: a hand card becomes 公開, a face-down card on the field turns face up (like a set card), and a face-down card in a pile turns face up for a moment.
 - **外部ゾーン**: a zone with the 役割 外部ゾーン, or with 引いたカードの行き先 set to なし, is never drawn from (EXデッキ, 超次元 and 超GR are set up this way). Its menu still shuffles and shows the cards.
 - **Duel Masters helpers** (zones with a 役割 / role): tap a card in a マナ zone to turn it (マナを捻る) and tap again to untap; マナチャージ in a card's menu; ブレイク（手札へ） for cards in a シールド zone; 「…」をすべてアンタップ, and 自分側をすべてアンタップ from an empty spot; on a deck, ゲーム開始 (shuffle, 5 shields, draw 5) and ターン開始 (untap your side, draw 1). In a spread, turned cards get the extra room they need.
 - **Zone owner (所属)**: 自分, 相手 or 両方. A 両方 zone is used by both players: it is never hidden as a secret zone, keeps its name on the other player's screen, a card drawn from it goes to the drawer's hand, and 相手側に反転コピー keeps it as it is.
@@ -62,7 +62,7 @@ Open `index.html` in a browser (Chrome or Edge recommended). No build step or se
 ## Using it on a phone
 
 - The default layout is portrait and fits phones and PCs alike. Switching the layout keeps the cards (see Changing the layout).
-- Drag with your finger to move a card, long-press for the menu, and double-tap to flip a card.
+- Drag with your finger to move a card, long-press for the menu, and double-tap to flip a card. A quick flick sends a card to the first zone in that direction, even if your finger stops short of it.
 - Swiping on an empty part of the board (no zone or card under the finger) scrolls the page; on zones and cards a swipe moves cards.
 - The toolbar stays at the top of the screen. On phones, ↑ 盤面 goes back to the board and ↓ 設定・情報 goes to the panel below it (layout settings and card details).
 - Press ↻ 更新 in the toolbar, or pull down from the toolbar or the panel below the board, to reload the page (it also works when the page is opened from the home screen). Pulls that start on a zone or card move cards instead; pulls from an empty part of the board reload too. While you are recording, or hosting a room, it asks first.
