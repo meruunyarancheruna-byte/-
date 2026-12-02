@@ -66,9 +66,13 @@ function hiddenHere(c, z) {
 
 // May this screen look at the card's face (large preview, pile view)?
 // c.peek: a face-down card the owner lets the other player look at (it stays face down).
-function canSee(c, z) {
+// A face-down card in a pile (the deck, for example) is seen only while that pile is open
+// with 中身を見る, not by selecting or dragging it, not even by its owner; anyPlace ignores this
+// (for a card that is being moved to where it will be seen anyway).
+function canSee(c, z, anyPlace) {
   const side = viewSide();
   if (c.peek && !c.faceUp && (!c.peekUntil || replay || Date.now() < c.peekUntil)) return true;
+  if (!anyPlace && z.type === 'pile' && !c.faceUp && pileViewZid !== z.id) return false;
   if (spectating()) return !hiddenHere(c, z);
   if (side == null) return true;
   return z.side === side || !hiddenHere(c, z);
@@ -1363,6 +1367,7 @@ function closePileView() {
   pileViewZid = null;
   pileViewFirst = false;
   $('#pileView').hidden = true;
+  renderPreview();   // a face-down card of that pile may no longer be looked at
 }
 
 // ---------- gestures ----------
@@ -1533,7 +1538,7 @@ function endDrag(e) {
 function moveLabel(cid, z) {
   const c = S.cards[cid];
   const from = locateIn(S, cid);
-  const known = from && canSee(c, from) && (c.faceUp || z.face === 'up');
+  const known = from && canSee(c, from, true) && (c.faceUp || z.face === 'up');
   return `${known ? cardName(c) : '裏向きのカード'} → ${z.name}`;
 }
 
