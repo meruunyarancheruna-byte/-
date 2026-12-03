@@ -359,6 +359,7 @@ const newState = () => Object.assign(defaultLayout(), { cards: {}, piles: {} });
 function moveCard(cid, toZid, index) {
   const loc = locate(cid);
   if (loc) S.piles[loc.zid].splice(loc.i, 1);
+  if (!loc || loc.zid !== toZid) delete S.cards[cid].hl;   // a highlight ends when the card moves away
   const arr = pileOf(toZid);
   if (index == null || index > arr.length) index = arr.length;
   arr.splice(index, 0, cid);
