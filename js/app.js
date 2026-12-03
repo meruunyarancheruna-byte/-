@@ -1212,7 +1212,7 @@ function cardMenu(cid, x, y) {
     items.push({ label: `「${zn(z)}」をすべてアンタップ`, fn: () => act('アンタップ', () => pileOf(z.id).forEach(id => { S.cards[id].rot = false; })) });
   }
   if (hasMarks()) items.push({ label: 'すべてのマークを外す', fn: clearMarks });
-  items.push(...stackItems(z, x, y));
+  items.push(...stackItems(z));
   items.push({ sep: true });
   items.push({ label: '移動…', fn: () => setTimeout(() => openMenu(moveItems(cid, z.id), x, y), 0) });
   items.push({ label: 'このカードを削除', danger: true, fn: () => { act(`削除: ${nm}`, () => deleteCards([cid])); cleanImages(); } });
@@ -1240,13 +1240,6 @@ const pickRandom = a => a[Math.floor(Math.random() * a.length)];
 // What this screen calls a card it may or may not see.
 const shownName = (cid, z) => (canSee(S.cards[cid], z) ? `「${cardName(S.cards[cid])}」` : '裏向きのカード');
 
-// The deck that draws into this hand.
-function deckFor(hand) {
-  const piles = S.zones.filter(o => o.type === 'pile' && o.side === hand.side && !o.extraDeck && !isOutside(o));
-  return piles.find(o => o.face === 'down' && drawTarget(o) && drawTarget(o).id === hand.id) ||
-    piles.find(o => drawTarget(o) && drawTarget(o).id === hand.id) || null;
-}
-
 // Highlight one card of the zone, chosen at random. The history does not name it (it may be
 // a hidden hand card); this screen is told which it is if it may see it.
 function randomPick(z) {
@@ -1257,34 +1250,11 @@ function randomPick(z) {
   toast(`ランダムに選ばれました: ${shownName(cid, z)}（ハイライトしました）`);
 }
 
-// Put one card of a hand, chosen at random, into its deck: on top, at the bottom, or shuffled in.
-function randomToDeck(z, deck, where) {
-  const ids = pileOf(z.id);
-  if (!ids.length) return;
-  const cid = pickRandom(ids);
-  const name = shownName(cid, z);
-  const how = { top: 'の上', bottom: 'の下', shuffle: 'に戻してシャッフル' }[where];
-  act(`ランダムに${zn(deck)}${how}: ${zn(z)}から1枚`, () => {
-    moveCard(cid, deck.id, where === 'bottom' ? 0 : undefined);
-    if (where === 'shuffle') shuffle(deck.id);
-  });
-  toast(`${name}を${zn(deck)}${how === 'に戻してシャッフル' ? 'に戻してシャッフルしました' : how + 'に戻しました'}`);
-}
-
 // Menu items for a zone that is not a pile: random choices, and shuffling its cards.
-function stackItems(z, x, y) {
+function stackItems(z) {
   const n = pileOf(z.id).length;
   if (z.type === 'pile' || !n) return [];
   const items = [{ sep: true }, { label: `ランダムに1枚選ぶ（${zn(z)}）`, fn: () => randomPick(z) }];
-  const deck = z.type === 'spread' ? deckFor(z) : null;
-  if (deck) {
-    items.push({ label: `ランダムに1枚${zn(deck)}に戻す…`, fn: () => setTimeout(() => openMenu([
-      { header: `${zn(z)}からランダムに1枚` },
-      { label: `${zn(deck)}の上に置く`, fn: () => randomToDeck(z, deck, 'top') },
-      { label: `${zn(deck)}の下に置く`, fn: () => randomToDeck(z, deck, 'bottom') },
-      { label: `${zn(deck)}に戻してシャッフル`, fn: () => randomToDeck(z, deck, 'shuffle') },
-    ], x, y), 0) });
-  }
   if (n > 1) {
     items.push({ label: z.type === 'slot' ? `重なったカードをシャッフル（${zn(z)}）` : `並びをシャッフル（${zn(z)}）`,
       fn: () => act(`シャッフル: ${zn(z)}`, () => shuffle(z.id)) });
@@ -1365,7 +1335,7 @@ function openContext(cid, zid, x, y) {
   const items = z && z.type === 'pile' ? pileItems(z) : [];
   if (z) items.push({ sep: true }, { label: `トークンを置く（${zn(z)}）`, fn: () => addToken(z.id) });
   if (z && isSecret(z) && mayReveal(z) && pileOf(z.id).length) items.push(...revealItems(z));
-  if (z) items.push(...stackItems(z, x, y));
+  if (z) items.push(...stackItems(z));
   if (z && z.type !== 'pile' && pileOf(z.id).length) items.push({ label: `「${zn(z)}」のカードをすべて削除`, danger: true, fn: () => clearZone(z) });
   if (hasMarks()) items.push({ sep: true }, { label: 'すべてのマークを外す', fn: clearMarks });
   if (S.zones.some(o => o.role)) {
